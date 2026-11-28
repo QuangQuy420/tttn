@@ -1,17 +1,12 @@
 import type { PageParams, Paginated } from "@/types/api";
 import type { WishlistAddResult } from "@/types/engagement";
 import type { Product } from "@/types/product";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchData, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
 
 // Calls api-gateway's wishlist routes (api-gateway/src/routes/engagement.controller.ts), which
 // forward to product-service's /wishlist with the userId from the caller's verified JWT.
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 // Liked products, newest first.
 export function getWishlist(token: string, params: PageParams = {}): Promise<Paginated<Product>> {

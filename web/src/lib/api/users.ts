@@ -6,14 +6,9 @@ import type {
     UpdateProfileRequest,
     UserProfile,
 } from "@/types/user";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
-
-function authHeaders(token: string): HeadersInit {
-    return {
-        Authorization: `Bearer ${token}`,
-    };
-}
 
 export function getMyProfile(
     token: string,

@@ -12,13 +12,8 @@ import type {
   OrderSummary,
 } from "@/types/order";
 import type { Paginated } from "@/types/api";
+import { authHeaders } from "./auth-headers";
 import { apiFetchData, apiFetchPage } from "./client";
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 export function listAdminOrders(
   token: string,

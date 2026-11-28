@@ -16,14 +16,9 @@ import type {
   UpdateProductPayload,
   UpdateVariantPayload,
 } from "@/types/product";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchData, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 // Admin reads (AC20): with a token of a `product:manage` holder, the gateway forwards
 // `includeAllStatuses=true` so DRAFT / ARCHIVED products show up; for anyone else it drops the

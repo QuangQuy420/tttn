@@ -8,17 +8,12 @@ import type {
   ReviewSummary,
   UpdateReviewPayload,
 } from "@/types/engagement";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchData, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
 
 // Calls api-gateway's review routes (api-gateway/src/routes/engagement.controller.ts): the
 // summary/list are public; "mine" and writes need a token; /admin/reviews needs product:manage.
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 function reviewsPath(productId: string): string {
   return `/products/${encodeURIComponent(productId)}/reviews`;

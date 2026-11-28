@@ -1,13 +1,8 @@
 import type { FaceAnalysisResult } from "@/types/face";
 import type { PageParams, Paginated } from "@/types/api";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchData, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 // Forwards to api-gateway's POST /api/face-analysis/analyze, which proxies to
 // face-processing-service's POST /analyze. Mirrors uploadProductImage's FormData pattern

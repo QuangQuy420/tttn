@@ -15,13 +15,8 @@ import type {
   TopProducts,
   TopProductsParams,
 } from "@/types/admin-analytics";
+import { authHeaders } from "./auth-headers";
 import { apiFetchData } from "./client";
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 function rangeQuery(params: AnalyticsRangeParams): URLSearchParams {
   const query = new URLSearchParams();
