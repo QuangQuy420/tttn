@@ -462,16 +462,130 @@ main {
   margin-top: auto;
 }
 
+/* Two rows: "Thử kính AR" (the link) on its own row, add-to-cart + wishlist below it. */
+.product-card__actions {
+  flex-wrap: wrap;
+}
+
+.product-card__actions > a.btn {
+  flex: 1 0 100%;
+  text-align: center;
+}
+
 .for-you {
   margin-bottom: 2.5rem;
 }
 
-.for-you__title {
+.for-you__title,
+.catalog__title {
   font-family: var(--font-heading);
   font-size: 1.5rem;
   font-weight: 600;
   margin: 0 0 1rem;
   color: var(--color-text);
+}
+
+/* "Dành cho bạn" carousel (ForYouCarousel.tsx): one row, 4 cards per view on wide screens. */
+.for-you__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.for-you__header .for-you__title {
+  margin: 0;
+}
+
+.for-you__nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.for-you__arrow {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.for-you__arrow:hover:not(:disabled) {
+  border-color: var(--color-text);
+}
+
+.for-you__arrow:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.for-you__track {
+  display: flex;
+  align-items: stretch;
+  gap: 1.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.for-you__track::-webkit-scrollbar {
+  display: none;
+}
+
+.for-you__track > .product-card {
+  flex: 0 0 calc((100% - 3 * 1.75rem) / 4);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+@media (max-width: 900px) {
+  .for-you__track > .product-card {
+    flex-basis: calc((100% - 1.75rem) / 2);
+  }
+}
+
+@media (max-width: 640px) {
+  .for-you__track > .product-card {
+    flex-basis: calc((100% - 1.75rem) / 1.2);
+  }
+}
+
+/* Home catalog: pagination + "Hiển thị [8] sản phẩm" picker (PageSizeSelect.tsx). */
+.catalog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.catalog__footer .pagination {
+  margin: 0;
+}
+
+.page-size-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+}
+
+.page-size-select__input {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 2px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
 }
 
 .recommendation-reasons {
@@ -3831,6 +3945,36 @@ main {
   line-height: 1.5;
 }
 
+/* Customer view of a payment.failed order: why it failed + the cart still holds the items. */
+.order-detail__payment-failed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(169, 40, 40, 0.35);
+  border-radius: 10px;
+  background: rgba(169, 40, 40, 0.06);
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.order-detail__payment-failed p {
+  margin: 0;
+}
+
+.order-detail__payment-failed-title {
+  font-weight: 700;
+  color: #a92828;
+}
+
+.order-detail__payment-failed .btn--small {
+  flex: none;
+  padding: 0.55rem 1rem;
+}
+
 .order-detail__section {
   margin-bottom: 1.25rem;
   padding: clamp(1.2rem, 3vw, 1.75rem);
@@ -3888,6 +4032,28 @@ main {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+/* "Đánh giá" button (COMPLETED orders) + subtotal on the right of an order row. */
+.order-item__end {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.order-item__end .btn {
+  flex: none;
+}
+
+.order-item--has-error {
+  flex-wrap: wrap;
+}
+
+.order-item .order-item__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #a92828;
+  font-size: 0.85rem;
 }
 
 .order-detail__total {

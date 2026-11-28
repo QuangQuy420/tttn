@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
+import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { ApiError, getProductById } from "@/lib/api";
 import { formatPriceVnd } from "@/lib/format/price";
 import { formatFrameShapeVi } from "@/lib/labels";
@@ -15,7 +16,8 @@ interface RecommendationCardProps {
   // Present only on the face-analysis page (RecommendationPreview → RecommendationGrid), where a
   // second "Thử lên ảnh này" action draws the frame onto the already-uploaded static photo. In
   // that context the primary action is "Thêm vào giỏ hàng" instead of the live-camera "Thử kính
-  // AR" — /recommendations (onTryOnPhoto absent) keeps the AR action instead.
+  // AR" — elsewhere (onTryOnPhoto absent: /recommendations, home "Dành cho bạn") the card has the
+  // same three actions as ProductCard (AR, add to cart, wishlist).
   onTryOnPhoto?: (product: RecommendedProduct) => void;
   // Debug view (`?debug=1`, read by RecommendationGrid): Preference/FaceFit score bars.
   showScores?: boolean;
@@ -127,9 +129,20 @@ export function RecommendationCard({
             </button>
           </>
         ) : (
-          <Link href={`/products/${product.slug}/try-on`} className="btn btn--primary btn--small">
-            Thử kính AR
-          </Link>
+          <>
+            <Link href={`/products/${product.slug}/try-on`} className="btn btn--primary btn--small">
+              Thử kính AR
+            </Link>
+            <button
+              type="button"
+              className="btn btn--outline btn--small"
+              onClick={handleAddToCartClick}
+              disabled={isFetchingProduct}
+            >
+              {isFetchingProduct ? "Đang tải..." : "Thêm vào giỏ hàng"}
+            </button>
+            <WishlistButton productId={product.id} />
+          </>
         )}
       </div>
       {fetchError && (
