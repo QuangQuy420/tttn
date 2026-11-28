@@ -1,0 +1,6 @@
+recommendations-1vu: vus=1 reqs=222 rps=7.3 failed=0.00% | recommend: p50=17.8ms p95=36.9ms | for-you: p50=45.6ms p95=60.9ms
+recommendations-10vu: vus=10 reqs=1232 rps=40.5 failed=0.00% | recommend: p50=101.2ms p95=192.0ms | for-you: p50=182.6ms p95=309.0ms
+recommendations-25vu: vus=25 reqs=1106 rps=36.1 failed=0.00% | recommend: p50=366.0ms p95=523.1ms | for-you: p50=807.0ms p95=1063.2ms
+   (recommendations-25vu: k6 exit 99 — 99 = a threshold failed)
+recommendations-50vu: vus=50 reqs=1122 rps=35.4 failed=0.00% | recommend: p50=778.1ms p95=1100.7ms | for-you: p50=1781.0ms p95=2329.4ms
+   (recommendations-50vu: k6 exit 99 — 99 = a threshold failed)

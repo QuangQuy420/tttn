@@ -156,6 +156,10 @@ class RecommendationService:
             stats = await self._product_stats()
             events = await self._user_events(user_id)
             purchased = {str(pid) for pid in await self._interactions.purchased_product_ids(user_id)}
+            # Give the read connection back before the face-analysis call and the impression
+            # write (its own session from the same pool): holding it while waiting for a
+            # second one deadlocked the pool under load. `events` are already plain values.
+            await self._interactions.release()
         except _DB_ERRORS as exc:
             raise BehaviorStoreUnavailableError(
                 "Không thể đọc dữ liệu hành vi, vui lòng thử lại sau."

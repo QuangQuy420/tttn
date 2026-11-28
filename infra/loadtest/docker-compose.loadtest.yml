@@ -1,0 +1,16 @@
+# Overlay used ONLY while running a load test: lifts the gateway rate limits so k6 measures
+# the services, not the 429 limiter, and raises the downstream timeout from 5 s to 30 s so the
+# face-analysis numbers show the real latency, not the gateway cut-off (504).
+# `environment` wins over the values in api-gateway/.env.
+#
+#   docker compose -f docker-compose.yml -f loadtest/docker-compose.loadtest.yml up -d api-gateway
+#
+# Afterwards restore the normal limits with:  docker compose up -d api-gateway
+services:
+  api-gateway:
+    environment:
+      RATE_LIMIT_DEFAULT: "1000000"
+      RATE_LIMIT_AUTH: "1000000"
+      RATE_LIMIT_FACE_ANALYZE: "1000000"
+      RATE_LIMIT_EVENTS: "1000000"
+      DOWNSTREAM_TIMEOUT_MS: "30000"

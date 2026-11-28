@@ -1,0 +1,311 @@
+{
+  "config": {
+    "argv": [
+      "<home>/.nvm/versions/node/v24.20.0/bin/node",
+      "<repo>/e2e/node_modules/.bin/playwright",
+      "test",
+      "--project=resilience",
+      "--no-deps"
+    ],
+    "configFile": "<repo>/e2e/playwright.config.ts",
+    "rootDir": "<repo>/e2e/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "<repo>/e2e/test-results-resilience",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "setup",
+        "name": "setup",
+        "testDir": "<repo>/e2e/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "/auth\\.setup\\.ts/"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "<repo>/e2e/test-results-resilience",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "<repo>/e2e/tests",
+        "testIgnore": [
+          "/resilience\\.spec\\.ts/"
+        ],
+        "testMatch": [
+          "/.*\\.spec\\.ts/"
+        ],
+        "timeout": 120000
+      },
+      {
+        "outputDir": "<repo>/e2e/test-results-resilience",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "resilience",
+        "name": "resilience",
+        "testDir": "<repo>/e2e/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "/resilience\\.spec\\.ts/"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "<repo>/e2e/test-results-resilience",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "resilience",
+        "testDir": "<repo>/e2e/tests",
+        "snapshotDir": "<repo>/e2e/tests",
+        "testIgnore": [],
+        "testMatch": {},
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://localhost:3000",
+          "trace": "retain-on-failure",
+          "video": "retain-on-failure",
+          "screenshot": "only-on-failure",
+          "permissions": [
+            "camera"
+          ],
+          "launchOptions": {
+            "args": [
+              "--use-fake-ui-for-media-stream",
+              "--use-fake-device-for-media-stream",
+              "--use-file-for-fake-video-capture=<repo>/e2e/fixtures/face.y4m"
+            ]
+          },
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium",
+          "storageState": "<repo>/e2e/.auth/customer.json"
+        },
+        "dependencies": [
+          "setup"
+        ],
+        "ignoreSnapshots": false,
+        "__projectId": "resilience"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "html",
+        {
+          "outputFolder": "playwright-report-resilience",
+          "open": "never"
+        }
+      ],
+      [
+        "json",
+        {
+          "outputFile": "results/resilience.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "resilience.spec.ts",
+      "file": "resilience.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "checkout reliability",
+          "file": "resilience.spec.ts",
+          "line": 20,
+          "column": 6,
+          "specs": [
+            {
+              "title": "the same Idempotency-Key sent twice creates only one order",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/e2e/tests/resilience.spec.ts",
+                        "line": 20,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "resilience",
+                  "projectName": "resilience",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2283,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-28T01:16:29.033Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/e2e/tests/resilience.spec.ts",
+                            "line": 20,
+                            "column": 6
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c1cdccb29e536012e9c2-e87b2085f7dac4b88930",
+              "file": "resilience.spec.ts",
+              "line": 23,
+              "column": 3
+            },
+            {
+              "title": "checkout still works while RabbitMQ is down and the saga resumes afterwards",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 300000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "<repo>/e2e/tests/resilience.spec.ts",
+                        "line": 20,
+                        "column": 6
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "resilience",
+                  "projectName": "resilience",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 28112,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "[resilience] order confirmed 20544 ms after RabbitMQ came back\n"
+                        }
+                      ],
+                      "stderr": [
+                        {
+                          "text": " Container smart-eyewear-rabbitmq-1 Stopping \n"
+                        },
+                        {
+                          "text": " Container smart-eyewear-rabbitmq-1 Stopped \n"
+                        },
+                        {
+                          "text": " Container smart-eyewear-rabbitmq-1 Starting \n"
+                        },
+                        {
+                          "text": " Container smart-eyewear-rabbitmq-1 Started \n"
+                        }
+                      ],
+                      "retry": 0,
+                      "startTime": "2026-11-28T01:16:31.398Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "<repo>/e2e/tests/resilience.spec.ts",
+                            "line": 20,
+                            "column": 6
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c1cdccb29e536012e9c2-f25755f5c99ccc08377c",
+              "file": "resilience.spec.ts",
+              "line": 48,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-28T01:16:28.413Z",
+    "duration": 31143.03,
+    "expected": 2,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
