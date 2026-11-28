@@ -3,6 +3,7 @@
 // arbitrary user by id and requires the caller to hold `user:manage-roles`.
 
 import type { ApiResponse, Paginated } from "@/types/api";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
 
@@ -14,12 +15,6 @@ export interface AdminUser {
     username: string;
     roles: string[];
     status: string;
-}
-
-function authHeaders(token: string): HeadersInit {
-    return {
-        Authorization: `Bearer ${token}`,
-    };
 }
 
 export function listUsers(

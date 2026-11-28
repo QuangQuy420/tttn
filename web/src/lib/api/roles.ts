@@ -5,14 +5,9 @@ import type {
     Role,
     UpdateRoleRequest,
 } from "@/types/user";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
-
-function authHeaders(token: string): HeadersInit {
-    return {
-        Authorization: `Bearer ${token}`,
-    };
-}
 
 export function listRoles(
     token: string,

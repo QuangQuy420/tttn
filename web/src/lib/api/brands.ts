@@ -4,14 +4,9 @@ import type {
   UpdateBrandPayload,
 } from "@/types/product";
 import type { PageParams, Paginated } from "@/types/api";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchData, apiFetchPage } from "./client";
 import { pageQuery } from "./query";
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 // Mirrors getCategories in ./products.ts — a paginated GET /brands (api-gateway's
 // BrandsController forwards to product-service's GET /brands).

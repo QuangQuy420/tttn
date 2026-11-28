@@ -4,13 +4,8 @@ import type {
   RecommendRequest,
   RecommendedProduct,
 } from "@/types/recommendation";
+import { authHeaders } from "./auth-headers";
 import { apiFetchData, apiFetchPage } from "./client";
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 // Forwards to api-gateway's POST /api/recommendations, which proxies to
 // recommendation-service's POST /recommend. Works without a token (mirrors GET /products'

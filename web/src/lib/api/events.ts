@@ -1,4 +1,5 @@
 import type { ClientBehaviorEvent, TrackEventsResult } from "@/types/tracking";
+import { authHeaders } from "./auth-headers";
 import { apiFetch } from "./client";
 
 // Calls api-gateway's POST /api/events (api-gateway/src/routes/events.controller.ts), which
@@ -15,8 +16,6 @@ export function postEvents(
     method: "POST",
     body: JSON.stringify({ events }),
     keepalive,
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: authHeaders(token),
   });
 }

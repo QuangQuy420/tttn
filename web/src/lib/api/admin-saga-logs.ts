@@ -1,6 +1,6 @@
 // Admin-only saga-log calls (T29) — read-only "nhật ký đơn hàng" for the checkout saga
-// (reconciliation resends, dead-letters, saga milestones — see plan FR14-FR16). Copies the
-// authHeaders/apiFetch pattern from admin-orders.ts. Calls api-gateway's
+// (reconciliation resends, dead-letters, saga milestones — see plan FR14-FR16). Follows the
+// authHeaders/apiFetch pattern of admin-orders.ts. Calls api-gateway's
 // AdminSagaLogsController (api-gateway/src/routes/saga-logs.controller.ts,
 // @Controller('api/admin/saga-logs')), which forwards to order-service's
 // /api/v1/admin/saga-logs/* routes, guarded by the same JwtGuard + PermissionsGuard +
@@ -8,14 +8,9 @@
 
 import type { OrderLogSummary, OrderSagaLog, SagaLogDay } from "@/types/saga-log";
 import type { PageParams, Paginated } from "@/types/api";
+import { authHeaders } from "./auth-headers";
 import { apiFetchPage } from "./client";
 import { pageQuery } from "./query";
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 export function getSagaLogDays(
   token: string,

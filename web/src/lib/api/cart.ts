@@ -4,18 +4,13 @@ import type {
   CartRefreshResult,
   UpdateCartItemPayload,
 } from "@/types/cart";
+import { authHeaders } from "./auth-headers";
 import { apiFetch, apiFetchData } from "./client";
 
 // Calls api-gateway's cart proxy (api-gateway/src/routes/orders.controller.ts's
 // CartController, @Controller('api/cart')), which forwards to order-service's
 // /api/v1/carts/{userId}/... using the userId from the caller's verified JWT — never passed
 // from here. See plan T5/T6/T9.
-
-function authHeaders(token: string): HeadersInit {
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
 
 export function getCart(token: string): Promise<Cart> {
   return apiFetchData<Cart>("/cart", {
