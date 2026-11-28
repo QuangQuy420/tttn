@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
 import { ErrorState } from "@/components/common/ErrorState";
 import { ImageWithFallback } from "@/components/common/ImageWithFallback";
@@ -29,6 +29,15 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
   const [isAddToCartOpen, setIsAddToCartOpen] = useState(false);
   // FR6/AC7: which swatch the customer picked, if any — drives which image group is shown below.
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
+
+  // "Đánh giá" on a completed order links here with `#product-reviews-heading`. The reviews block
+  // only mounts after the client fetch, so the browser's own hash scroll finds nothing — scroll
+  // once the product has loaded.
+  const loadedProductId = product?.id ?? null;
+  useEffect(() => {
+    if (!loadedProductId || window.location.hash !== "#product-reviews-heading") return;
+    document.getElementById("product-reviews-heading")?.scrollIntoView();
+  }, [loadedProductId]);
 
   if (isLoading) return <LoadingState label="Đang tải sản phẩm..." />;
   if (error) return <ErrorState message={error} />;

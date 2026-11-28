@@ -1,7 +1,7 @@
 "use client";
 
 import { useForYouRecommendations } from "@/hooks/useForYouRecommendations";
-import { RecommendationGrid } from "./RecommendationGrid";
+import { ForYouCarousel } from "./ForYouCarousel";
 
 // Home-page "Dành cho bạn" list (GET /recommendations/for-you). Renders nothing when logged out,
 // on error, or with zero items — items start empty, so nothing shows until the fetch resolves
@@ -13,10 +13,14 @@ export function ForYouSection() {
 
   return (
     <section className="for-you" aria-labelledby="for-you-heading">
-      <h2 id="for-you-heading" className="for-you__title">
-        Dành cho bạn
-      </h2>
-      <RecommendationGrid products={items} />
+      <ForYouCarousel
+        products={items}
+        heading={
+          <h2 id="for-you-heading" className="for-you__title">
+            Dành cho bạn
+          </h2>
+        }
+      />
     </section>
   );
 }

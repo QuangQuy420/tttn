@@ -6,7 +6,7 @@ import { useBrands } from "@/hooks/useBrands";
 import { useCategories } from "@/hooks/useCategories";
 import { useProducts } from "@/hooks/useProducts";
 import type { Product } from "@/types/product";
-import { ProductListPage } from "./ProductListPage";
+import { parsePageSize, ProductListPage } from "./ProductListPage";
 
 jest.mock("next/navigation", () => ({
   useRouter: jest.fn(),
@@ -228,5 +228,42 @@ describe("ProductListPage", () => {
     );
 
     jest.useRealTimers();
+  });
+
+  it("asks for 8 products per page by default and for the `limit` URL value when it is allowed", () => {
+    mockedUseProducts.mockReturnValue({ products: [sampleProduct], isLoading: false, error: null });
+
+    const { unmount } = render(<ProductListPage />);
+    expect(mockedUseProducts).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 8 }));
+    unmount();
+
+    setSearchParams({ limit: "24" });
+    render(<ProductListPage />);
+    expect(mockedUseProducts).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 24 }));
+  });
+
+  it("pushes the chosen page size to the URL, keeps the filters and goes back to page 1", async () => {
+    setSearchParams({ frameShape: "AVIATOR", page: "3" });
+    mockedUseProducts.mockReturnValue({
+      products: [sampleProduct],
+      meta: { page: 3, limit: 8, total: 60, totalPages: 8 },
+      isLoading: false,
+      error: null,
+    });
+    const user = userEvent.setup();
+
+    render(<ProductListPage />);
+    await user.selectOptions(screen.getByLabelText("Số sản phẩm mỗi trang"), "24");
+
+    expect(push).toHaveBeenCalledWith("/?frameShape=AVIATOR&limit=24");
+  });
+});
+
+describe("parsePageSize", () => {
+  it("keeps an allowed size and falls back to 8 for anything else", () => {
+    expect(parsePageSize("24")).toBe(24);
+    expect(parsePageSize(null)).toBe(8);
+    expect(parsePageSize("7")).toBe(8);
+    expect(parsePageSize("abc")).toBe(8);
   });
 });

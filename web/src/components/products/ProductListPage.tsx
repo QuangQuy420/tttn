@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
+import { PageSizeSelect } from "@/components/common/PageSizeSelect";
 import { Pagination } from "@/components/common/Pagination";
 import { useAvailableFrameShapes } from "@/hooks/useAvailableFrameShapes";
 import { useBrands } from "@/hooks/useBrands";
@@ -19,6 +20,16 @@ import { ProductGrid } from "./ProductGrid";
 
 // FR2/T7: how long to wait after the last keystroke before pushing the search term to the URL.
 const SEARCH_DEBOUNCE_MS = 300;
+
+// Products per page on the home catalog, kept in the URL as `?limit=` (the default stays out of it).
+export const PAGE_SIZE_OPTIONS = [8, 12, 24, 48] as const;
+export const DEFAULT_PAGE_SIZE = 8;
+
+// Any `limit` that is not one of PAGE_SIZE_OPTIONS (missing, 7, "abc", …) falls back to the default.
+export function parsePageSize(value: string | null): number {
+  const parsed = Number(value);
+  return (PAGE_SIZE_OPTIONS as readonly number[]).includes(parsed) ? parsed : DEFAULT_PAGE_SIZE;
+}
 
 interface FilterUpdate {
   categoryId?: string;
@@ -55,6 +66,7 @@ export function ProductListPage() {
   const maxPrice = searchParams.has("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined;
   const search = searchParams.get("search") ?? undefined;
   const [page, setPage] = usePageParam();
+  const limit = parsePageSize(searchParams.get("limit"));
 
   const { products, meta, isLoading, error } = useProducts({
     categoryId,
@@ -68,6 +80,7 @@ export function ProductListPage() {
     maxPrice,
     search,
     page,
+    limit,
   });
   const { categories } = useCategories();
   const { brands } = useBrands();
@@ -147,6 +160,16 @@ export function ProductListPage() {
     router.push(query ? `/?${query}` : "/");
   }
 
+  // A new page size starts again from page 1; every other param (filters, search) is kept.
+  function setPageSize(nextLimit: number) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextLimit === DEFAULT_PAGE_SIZE) params.delete("limit");
+    else params.set("limit", String(nextLimit));
+    params.delete("page");
+    const query = params.toString();
+    router.push(query ? `/?${query}` : "/");
+  }
+
   // updateFilters closes over this render's categoryId/brandIds/frameShape/minPrice/maxPrice/searchParams.
   // The debounce timer below can fire well after a later render (e.g. a pill click) has moved
   // those values on — reading it through a ref kept fresh every render (instead of calling the
@@ -194,7 +217,10 @@ export function ProductListPage() {
 
       <ForYouSection />
 
-      <section aria-labelledby="catalog-heading">
+      <section aria-labelledby="all-products-heading">
+        <h2 id="all-products-heading" className="catalog__title">
+          Tất cả sản phẩm
+        </h2>
         <div className="search-field">
           <svg
             className="search-field__icon"
@@ -250,7 +276,10 @@ export function ProductListPage() {
         {!isLoading && error && <ErrorState message={error} />}
         {!isLoading && !error && <ProductGrid products={products} />}
         {!isLoading && !error && meta && (
-          <Pagination page={page} totalPages={meta.totalPages} onPageChange={setPage} />
+          <div className="catalog__footer">
+            <Pagination page={page} totalPages={meta.totalPages} onPageChange={setPage} />
+            <PageSizeSelect value={limit} options={PAGE_SIZE_OPTIONS} onChange={setPageSize} />
+          </div>
         )}
       </section>
     </>

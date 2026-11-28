@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
 import { dispatchCartChange } from "@/hooks/useCart";
-import { ApiError, cancelOrder, getOrderById } from "@/lib/api";
+import { ApiError, cancelOrder, getOrderById, getProductById } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import { getColorSwatch } from "@/lib/format/color";
 import { formatPriceVnd } from "@/lib/format/price";
@@ -27,11 +28,16 @@ const POLL_MAX_DURATION_MS = 2 * 60 * 1000;
 // while the order is still PENDING/AWAITING_PAYMENT/CONFIRMED (matches order-service's
 // OrderServiceImpl.cancelOrder eligibility check).
 export function OrderDetailPage({ id }: OrderDetailPageProps) {
+  const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  // "Đánh giá" on a COMPLETED order: the order item has no slug, so the product is looked up by id
+  // first. Tracked per order item so one failing row does not block the others.
+  const [openingReviewItemId, setOpeningReviewItemId] = useState<string | null>(null);
+  const [reviewErrors, setReviewErrors] = useState<Record<string, string>>({});
 
   async function loadOrder() {
     const token = getAccessToken();
@@ -160,11 +166,41 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
     }
   }
 
+  async function handleReviewClick(itemId: string, productId: string) {
+    setOpeningReviewItemId(itemId);
+    setReviewErrors((current) => {
+      const next = { ...current };
+      delete next[itemId];
+      return next;
+    });
+    try {
+      const product = await getProductById(productId);
+      router.push(`/products/${product.slug}#product-reviews-heading`);
+    } catch (err) {
+      setReviewErrors((current) => ({
+        ...current,
+        [itemId]: err instanceof ApiError ? err.message : "Không thể mở trang sản phẩm.",
+      }));
+    } finally {
+      setOpeningReviewItemId(null);
+    }
+  }
+
   if (isLoading) return <LoadingState label="Đang tải đơn hàng..." />;
   if (error) return <ErrorState message={error} />;
   if (!order) return <ErrorState message="Không tìm thấy đơn hàng." />;
 
   const canCancel = CANCELLABLE_STATUSES.has(order.status);
+  const canReview = order.status === "COMPLETED";
+  // payment.failed cancels the order before the cart is touched (items leave the cart only once
+  // the order is CONFIRMED), so the customer can go back and check out again. The reason is the
+  // note of the latest CANCELLED history entry (same lookup as AdminOrderDetailPage).
+  const isPaymentFailed = order.status === "CANCELLED" && order.paymentStatus === "FAILED";
+  const failureReason = isPaymentFailed
+    ? [...order.statusHistories]
+        .filter((entry) => entry.status === "CANCELLED")
+        .sort((a, b) => new Date(b.changedAt).getTime() - new Date(a.changedAt).getTime())[0]?.note
+    : null;
 
   return (
     <article aria-labelledby="order-detail-heading" className="order-detail">
@@ -180,6 +216,20 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
       <p className="order-detail__status">
         Thanh toán: {formatPaymentStatusVi(order.paymentStatus)}
       </p>
+
+      {isPaymentFailed && (
+        <div className="order-detail__payment-failed" role="alert">
+          <p className="order-detail__payment-failed-title">Thanh toán không thành công</p>
+          {failureReason && <p>{failureReason}</p>}
+          <p>
+            Đơn hàng này không trừ sản phẩm khỏi giỏ hàng của bạn. Bạn có thể quay lại giỏ hàng để
+            điều chỉnh và đặt lại.
+          </p>
+          <Link href="/cart" className="btn btn--primary btn--small">
+            Quay lại giỏ hàng
+          </Link>
+        </div>
+      )}
 
       <section aria-label="Lịch sử trạng thái" className="order-detail__section">
         <h2>Lịch sử trạng thái</h2>
@@ -206,21 +256,45 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
       <section aria-label="Sản phẩm trong đơn hàng" className="order-detail__section">
         <h2>Sản phẩm</h2>
         <ul className="order-detail__items">
-          {order.items.map((item) => (
-            <li key={item.id} className="order-item">
-              <span className="order-item__product">
-                <span
-                  className="swatch swatch--inline"
-                  style={{ backgroundColor: item.colorHex ?? getColorSwatch(item.color).hex }}
-                  role="img"
-                  aria-label={item.color}
-                  title={item.color}
-                />
-                {item.productName} ({item.color}, {item.size}) x{item.quantity}
-              </span>
-              <span>{formatPriceVnd(item.subtotal)}</span>
-            </li>
-          ))}
+          {order.items.map((item) => {
+            const reviewError = reviewErrors[item.id];
+            const isOpeningReview = openingReviewItemId === item.id;
+            return (
+              <li
+                key={item.id}
+                className={`order-item${reviewError ? " order-item--has-error" : ""}`}
+              >
+                <span className="order-item__product">
+                  <span
+                    className="swatch swatch--inline"
+                    style={{ backgroundColor: item.colorHex ?? getColorSwatch(item.color).hex }}
+                    role="img"
+                    aria-label={item.color}
+                    title={item.color}
+                  />
+                  {item.productName} ({item.color}, {item.size}) x{item.quantity}
+                </span>
+                <span className="order-item__end">
+                  {canReview && (
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--small"
+                      onClick={() => void handleReviewClick(item.id, item.productId)}
+                      disabled={isOpeningReview}
+                    >
+                      {isOpeningReview ? "Đang mở..." : "Đánh giá"}
+                    </button>
+                  )}
+                  <span>{formatPriceVnd(item.subtotal)}</span>
+                </span>
+                {reviewError && (
+                  <p role="alert" className="error-state order-item__error">
+                    {reviewError}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <p className="order-detail__total">
           Tổng cộng: <strong>{formatPriceVnd(order.totalAmount)}</strong>
