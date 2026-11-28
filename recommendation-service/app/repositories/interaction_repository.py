@@ -84,6 +84,10 @@ class IInteractionRepository(Protocol):
         """`(product_id, count)` of `event_type` events in the window, `count` desc then
         `product_id` asc, capped at `limit` rows."""
 
+    async def release(self) -> None:
+        """End the session's read-only transaction so its pooled connection goes back to
+        the pool before the request ends. Loaded ORM rows are expired — convert them first."""
+
 
 class SqlAlchemyInteractionRepository:
     """`AsyncSession`-backed `IInteractionRepository`."""
@@ -245,6 +249,11 @@ class SqlAlchemyInteractionRepository:
         )
         result = await self._session.execute(statement)
         return [(row.product_id, row.count) for row in result]
+
+    async def release(self) -> None:
+        # Nothing to keep: HTTP read paths never write, so rollback only ends the
+        # autobegun transaction and returns the connection to the pool.
+        await self._session.rollback()
 
 
 def _window_filters(

@@ -1,0 +1,18 @@
+{
+  "name": "tttn-e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Playwright end-to-end tests for the Smart Eyewear stack (runs against docker compose)",
+  "scripts": {
+    "prepare-stack": "bash scripts/prepare.sh",
+    "test": "playwright test",
+    "test:all": "bash scripts/run-all.sh",
+    "test:resilience": "playwright test --project=resilience",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}

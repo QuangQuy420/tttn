@@ -1,0 +1,78 @@
+# Evidence for infra/docs/test-report.md, saved 2026-11-28T01:34:39Z (after the 2026-11-28 runs).
+# User ids and request ids are replaced by <id>. No tokens or passwords.
+
+## $ docker compose -f infra/docker-compose.yml logs recommendation-service | grep -E "QueuePool|TimeoutError"   (2026-11-28T01:34:39Z)
+# matching lines: 18 (each pool timeout gives 2 lines: 'raise exc.TimeoutError(' and the message line)
+# pool timeout messages: 9
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+recommendation-service-1  | sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 10 reached, connection timed out, timeout 30.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+
+## $ docker compose -f infra/docker-compose.yml logs recommendation-service | grep "Failed to log recommendation impression"   (2026-11-28T01:34:39Z)
+# count: 9
+recommendation-service-1  | 2026-11-28 01:21:00,182 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:00,225 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:00,374 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:00,486 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:33,059 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:33,193 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:33,196 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:33,267 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+recommendation-service-1  | 2026-11-28 01:21:33,421 ERROR app.services.recommendation_service [<id>] Failed to log recommendation impression for user <id>
+
+## $ docker compose -f infra/docker-compose.yml logs face-processing-service | grep -E 'POST /analyze HTTP/1.1" [0-9]{3}' | status counts   (2026-11-28T01:34:40Z)
+# includes 2 uploads from the two E2E runs; load test = 544 + 1183 + 1169 = 2896
+   2898 POST /analyze HTTP/1.1" 200
+
+## $ docker compose -f infra/docker-compose.yml logs face-processing-service | grep 'analyze_face took' (count, min/max ms, first 5 lines)   (2026-11-28T01:34:40Z)
+# count: 2898, min: 18 ms, max: 283 ms
+face-processing-service-1  | 2026-11-28 01:12:18,636 INFO app.services.face_analysis_service [<id>] analyze_face took 283 ms (method=ml, model=v2-full-real-20261005-svm)
+face-processing-service-1  | 2026-11-28 01:16:00,850 INFO app.services.face_analysis_service [<id>] analyze_face took 48 ms (method=ml, model=v2-full-real-20261005-svm)
+face-processing-service-1  | 2026-11-28 01:21:34,683 INFO app.services.face_analysis_service [<id>] analyze_face took 23 ms (method=ml, model=v2-full-real-20261005-svm)
+face-processing-service-1  | 2026-11-28 01:21:34,743 INFO app.services.face_analysis_service [<id>] analyze_face took 21 ms (method=ml, model=v2-full-real-20261005-svm)
+face-processing-service-1  | 2026-11-28 01:21:34,803 INFO app.services.face_analysis_service [<id>] analyze_face took 22 ms (method=ml, model=v2-full-real-20261005-svm)
+
+## $ docker compose -f infra/docker-compose.yml exec -T api-gateway printenv RATE_LIMIT_DEFAULT RATE_LIMIT_AUTH DOWNSTREAM_TIMEOUT_MS   (2026-11-28T01:34:40Z)
+100
+5
+# exit code 1 (1 = DOWNSTREAM_TIMEOUT_MS not set → 5000 ms default)
+
+## $ docker ps --format '{{.Names}} {{.Status}}'   (2026-11-28T01:34:40Z)
+smart-eyewear-api-gateway-1 Up 7 minutes (healthy)
+smart-eyewear-web-1 Up 35 minutes (healthy)
+smart-eyewear-recommendation-service-1 Up 8 minutes (healthy)
+smart-eyewear-product-service-1 Up 35 minutes (healthy)
+smart-eyewear-face-processing-service-1 Up 35 minutes (healthy)
+smart-eyewear-payment-service-1 Up 35 minutes (healthy)
+smart-eyewear-order-service-1 Up 35 minutes (healthy)
+smart-eyewear-user-service-1 Up 35 minutes (healthy)
+smart-eyewear-postgres-1 Up 35 minutes (healthy)
+smart-eyewear-rabbitmq-1 Up 18 minutes (healthy)
+smart-eyewear-redis-1 Up 35 minutes (healthy)
+smart-eyewear-minio-1 Up 35 minutes (healthy)
+
+## Machine   (2026-11-28T01:35:14Z)
+$ nproc
+8
+$ lscpu | grep 'Model name'
+Model name: Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       4.6Gi       465Mi        79Mi        10Gi        10Gi
+Swap:          4.0Gi       184Ki       4.0Gi
+$ docker version --format 'client {{.Client.Version}} server {{.Server.Version}}'
+client 29.6.1 server 29.6.1
+$ docker compose version
+Docker Compose version v5.2.0
+$ uname -r
+6.18.58.1-microsoft-standard-WSL2
+$ grep PRETTY_NAME /etc/os-release
+PRETTY_NAME="Ubuntu 26.04 LTS"
+$ docker run --rm grafana/k6 version
+k6 v2.4.0 (commit/dd9395906d, go1.27.3, linux/amd64)

@@ -137,6 +137,9 @@ class FakeInteractionRepository:
         self._check()
         return {p for u, p, t, _ in self._rows if u == user_id and t == BehaviorEventType.PURCHASE}
 
+    async def release(self) -> None:
+        pass
+
 
 class FakeFaceAnalysisClient:
     def __init__(self, analysis: FaceAnalysisSummary | None = None):

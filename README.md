@@ -481,6 +481,21 @@ The backend services are not published on the host; reach them through the gatew
 
 ---
 
+## Testing
+
+Besides the unit tests of each service (run by CI, see below), two system-level suites run
+against the local Docker Compose stack:
+
+- **E2E** (Playwright): purchase flow with the checkout saga, face analysis → recommendations →
+  try-on, admin pages, idempotent checkout, and a failure test with RabbitMQ stopped.
+  How to run: [`e2e/README.md`](e2e/README.md) (`npm run test:all` in `e2e/`).
+- **Load test** (k6 in Docker): latency, throughput and error rate of recommendations and face
+  analysis at several user counts. How to run: [`infra/loadtest/README.md`](infra/loadtest/README.md).
+- **Results** of the last run (machine, E2E table, load numbers, failure test, known limits):
+  [`infra/docs/test-report.md`](infra/docs/test-report.md).
+
+---
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`. A path filter

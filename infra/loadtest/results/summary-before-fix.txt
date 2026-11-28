@@ -1,0 +1,10 @@
+recommendations-1vu: vus=1 reqs=222 rps=7.4 failed=0.00% | recommend: p50=19.8ms p95=37.0ms | for-you: p50=45.9ms p95=58.0ms
+recommendations-10vu: vus=10 reqs=1162 rps=38.4 failed=0.00% | recommend: p50=103.1ms p95=202.1ms | for-you: p50=196.9ms p95=399.7ms
+recommendations-25vu: vus=25 reqs=54 rps=1.7 failed=42.59% | recommend: p50=454.5ms p95=567.7ms | for-you: p50=30004.2ms p95=30012.2ms
+   (recommendations-25vu: k6 exit 99 — 99 = a threshold failed)
+recommendations-50vu: vus=50 reqs=102 rps=3.2 failed=48.04% | recommend: p50=946.2ms p95=1171.1ms | for-you: p50=30006.5ms p95=30015.2ms
+   (recommendations-50vu: k6 exit 99 — 99 = a threshold failed)
+face-analysis-1vu: vus=1 reqs=544 rps=18.11 failed=0.00% | analyze: p50=53ms p95=67ms
+face-analysis-5vu: vus=5 reqs=1183 rps=39.34 failed=0.00% | analyze: p50=123ms p95=168ms
+face-analysis-10vu: vus=10 reqs=1169 rps=38.72 failed=0.00% | analyze: p50=255ms p95=326ms
+recommendations-10vu-cold: vus=10 reqs=1086 rps=35.6 failed=0.00% | recommend: p50=115.2ms p95=217.3ms | for-you: p50=236.9ms p95=378.2ms

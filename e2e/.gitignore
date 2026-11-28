@@ -1,0 +1,8 @@
+node_modules
+playwright-report
+test-results
+.auth
+fixtures/*.y4m
+results
+playwright-report-resilience
+test-results-resilience
