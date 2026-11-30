@@ -49,7 +49,14 @@ def test_model_predicts_probabilities_for_every_face_shape(model_dir: Path):
     card = json.loads((model_dir / "model_card.json").read_text())
     model = joblib.load(model_dir / "model.joblib")
 
-    assert list(model.classes_) == card["classes"]
+    classes = list(model.classes_)
+    if card["algorithm"] == "XGBoost":
+        # XGBoost exports are trained on integer labels: `classes_` is `0..n-1` and index i
+        # is `card["classes"][i]` (plan 2026-11-30, AC19).
+        assert [int(c) for c in classes] == list(range(len(card["classes"])))
+        assert all(isinstance(c, (int, np.integer)) for c in classes)
+    else:
+        assert classes == card["classes"]
     x = np.zeros((1, len(FEATURE_NAMES)))
     proba = model.predict_proba(x)
     assert proba.shape == (1, len(FACE_SHAPES))

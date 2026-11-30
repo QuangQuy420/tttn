@@ -65,7 +65,7 @@ make export DATASET_DIR=data/real/dataset SOURCE=real RUN_NAME=v2-real-YYYYMMDD
 |---|---|---|
 | `train` | `recsys.train` | `data/models/{lr,rf,xgb,xgbrank,<best binary>_ge1,<best binary>_ge3}/model.joblib` (+ `als/` when `implicit` is installed), `data/models/val_results.json` |
 | `evaluate` | `recsys.evaluate` | `reports/preference_results.{md,csv,json}`, `reports/figures/{metrics_bar,reliability,feature_importance}.png` (committed) |
-| `export` | `recsys.export` | `recommendation-service/models/preference/<run>-<algo>/{model.json or model.joblib, model_card.json}` |
+| `export` | `recsys.export` | `recommendation-service/models/preference/<run>-<algo>/{model.json or model.joblib, model_card.json, report/}` |
 
 Make variables: `DATASET_DIR` (default `$(SIM_DIR)/dataset`; `data/real/dataset` for real data),
 `MODELS_DIR` (`data/models`), `TRAIN_SEED` (default 42: every estimator, the bootstrap and the
@@ -93,8 +93,9 @@ required by `export`), `SOURCE` (`simulated|real|mixed`, written to the model ca
 - **Export:** the best primary model (val NDCG@10), `model.json` (XGBoost native, load with
   `xgboost.Booster(model_file=...)`) or `model.joblib` (sklearn, `scikit-learn==1.9.1`,
   `joblib==1.6.0`), plus `model_card.json` (roadmap C1: calibration, params, val/test metrics,
-  data summary, library versions, `uses_face_shape_features: false`). The script refuses an
-  existing version folder and a model file >= 5 MB. Not loaded by the service until plan 11.
+  data summary, library versions, `uses_face_shape_features: false`), plus the report bundle in
+  `report/` (see "Report bundle" below). The script refuses an existing version folder, a model
+  file >= 5 MB and a report bundle over its limits (the version folder is then removed).
 - **Reproducible:** the same `TRAIN_SEED` gives the same `reports/preference_results.csv` (within
   0.001; the optional ALS row excluded).
 
@@ -134,6 +135,38 @@ service default chosen by product decision, reported in the "Mặc định của
   then `none`); test is reported once with the full alpha curves, plus a paired bootstrap of the
   per-user test NDCG@10 vs `pref_only` per scenario.
 - **Reproducible:** the same `TRAIN_SEED` gives the same `results_*.csv`.
+
+## Report bundle (`report/` of each exported version)
+
+The admin "Model AI" page (recommendation-service `GET /admin/models/{version}`) shows the report of
+each version from `recommendation-service/models/preference/<version>/report/`, so the report ships
+in the service image next to the model. Flat, lowercase `[a-z0-9_]` file names:
+
+| from | bundle files |
+|---|---|
+| `make evaluate` (`reports/`) | `preference_results.json`, `preference_results.md`, `metrics_bar.png`, `reliability.png`, `feature_importance.png` (from `figures/`) |
+| `make experiment-hybrid` (`reports/hybrid/`) | `hybrid_results.json` (`results.json`), `hybrid_summary.md` (`SUMMARY.md`), `hybrid_{ndcg_vs_alpha,ndcg_vs_alpha_by_gamma,facefit_at_k,true_vs_noisy}.png` (from `figures/`) |
+
+`make export` copies the first group. The hybrid study runs AFTER export (against the exported
+folder), so add its files with:
+
+```bash
+make export-report VERSION=v1-sim-20261110-xgbrank   # -> <version>/report/ (model.json / model_card.json untouched)
+```
+
+| make target | module | output |
+|---|---|---|
+| `export-report` | `recsys.export_report` | `recommendation-service/models/preference/<VERSION>/report/` (rewritten; the version folder must exist) |
+
+- **Guards:** each file <= 1 MB and the whole `report/` <= 5 MB (separate from the 5 MB model-file
+  limit). Missing source files are skipped; a version without `report/` is still valid (the page
+  shows "Chưa có báo cáo").
+- **Stale checks:** `all_users[<best>]` of `reports/preference_results.json` must equal the card's
+  `metrics.test` (otherwise it fails - re-run `make evaluate`); the hybrid files are copied only when
+  `reports/hybrid/results.json` `settings.model_dir` has `VERSION` as its last folder and
+  `settings.model_created_at` equals the card's `created_at` (otherwise skipped with a notice).
+- `VERSION` must match `v<N>-<data>-...-<algo>` (`^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$`). On failure only
+  `report/` is removed, never the model files.
 
 ## Catalog
 

@@ -1,0 +1,140 @@
+{
+  "version": "v4-curated-real-synth-20261018-svm",
+  "created_at": "2026-11-30T09:41:27+00:00",
+  "algorithm": "SVM (RBF)",
+  "estimator": "CalibratedClassifierCV(FrozenEstimator(Pipeline), method=sigmoid)",
+  "calibration": {
+    "method": "sigmoid",
+    "sample_weight": "balanced"
+  },
+  "selection": "calibrated_cv",
+  "best_params": {
+    "clf__C": 30,
+    "clf__gamma": 0.01
+  },
+  "classes": [
+    "DIAMOND",
+    "HEART",
+    "OBLONG",
+    "OVAL",
+    "ROUND",
+    "SQUARE"
+  ],
+  "feature_names": [
+    "lw_ratio",
+    "lw_ratio_ext",
+    "upper_face_ratio",
+    "jaw_height_ratio",
+    "forehead_cheek",
+    "temple_cheek",
+    "jaw_cheek",
+    "jaw2_cheek",
+    "chin_jaw",
+    "forehead_jaw",
+    "jaw_angle_l",
+    "jaw_angle_r",
+    "jaw_angle_mean",
+    "chin_angle",
+    "lower_face_ratio",
+    "mid_face_ratio",
+    "contour_curvature",
+    "width_profile_slope",
+    "ipd_cheek",
+    "symmetry"
+  ],
+  "feature_schema_version": "1",
+  "metrics": {
+    "cv_macro_f1": 0.6496212086728786,
+    "cv_macro_f1_calibrated": 0.6542592554297993,
+    "cv_macro_f1_calibrated_std": 0.04430297970428006,
+    "cv_folds": 5,
+    "test_accuracy": 0.5249643366619116,
+    "test_macro_f1": 0.475700096518008,
+    "test_brier": 0.10228308879365176,
+    "n_test": 701,
+    "per_class": {
+      "OVAL": {
+        "precision": 0.29213483146067415,
+        "recall": 0.1925925925925926,
+        "f1": 0.23214285714285715,
+        "support": 135
+      },
+      "ROUND": {
+        "precision": 0.5609756097560976,
+        "recall": 0.6764705882352942,
+        "f1": 0.6133333333333333,
+        "support": 136
+      },
+      "SQUARE": {
+        "precision": 0.7674418604651163,
+        "recall": 0.717391304347826,
+        "f1": 0.7415730337078652,
+        "support": 138
+      },
+      "HEART": {
+        "precision": 0.40350877192982454,
+        "recall": 0.3262411347517731,
+        "f1": 0.3607843137254902,
+        "support": 141
+      },
+      "DIAMOND": {
+        "precision": 0.11428571428571428,
+        "recall": 0.42105263157894735,
+        "f1": 0.1797752808988764,
+        "support": 19
+      },
+      "OBLONG": {
+        "precision": 0.7185185185185186,
+        "recall": 0.7348484848484849,
+        "f1": 0.7265917602996255,
+        "support": 132
+      }
+    }
+  },
+  "training_data_summary": {
+    "counts": {
+      "test": {
+        "DIAMOND": 19,
+        "HEART": 141,
+        "OBLONG": 132,
+        "OVAL": 135,
+        "ROUND": 136,
+        "SQUARE": 138
+      },
+      "train": {
+        "DIAMOND": 351,
+        "HEART": 369,
+        "OBLONG": 362,
+        "OVAL": 362,
+        "ROUND": 370,
+        "SQUARE": 366
+      },
+      "val": {
+        "DIAMOND": 19,
+        "HEART": 141,
+        "OBLONG": 131,
+        "OVAL": 136,
+        "ROUND": 136,
+        "SQUARE": 138
+      }
+    },
+    "n_images": 3582,
+    "n_persons": 520,
+    "persons_per_split": {
+      "test": 94,
+      "train": 335,
+      "val": 91
+    }
+  },
+  "library_versions": {
+    "python": "3.11.15",
+    "sklearn": "1.9.1",
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "joblib": "1.6.0",
+    "xgboost": "3.2.0",
+    "mediapipe": "1.0.1"
+  },
+  "model_size_mb": 0.21,
+  "trained_at": "2026-10-18T15:13:15+00:00"
+}

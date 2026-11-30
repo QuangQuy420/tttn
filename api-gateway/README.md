@@ -25,12 +25,13 @@ permissions, applies rate-limiting and gives every request an `X-Request-Id`.
 | `/api/face-analysis/*` | `face-processing-service` | **Implemented** — JWT; `POST /api/face-analysis/analyze` (multipart, max 10 MB, own rate limit), history list / delete |
 | `/api/events` | RabbitMQ `behavior-events` | **Implemented** — `POST`, optional JWT; VIEW / TRY_ON from the browser, published only for a logged-in user (own rate limit) |
 | `/api/recommendations/*` | `recommendation-service` | **Implemented** — `POST /api/recommendations` is public (forwards `X-User-Id` only with a valid JWT); `GET /api/recommendations/for-you` requires JWT and forwards `X-User-Id` |
-| `/api/admin/ai/*`, `/api/admin/analytics/*` | `face-processing-service`, `recommendation-service` (`/admin/*`) | **Implemented** — read-only, GET only; JWT + `order:manage`; sends `X-Internal-Key`. See [Admin AI & analytics](#admin-ai--analytics) |
+| `/api/admin/ai/*`, `/api/admin/analytics/*` | `face-processing-service`, `recommendation-service` (`/admin/*`) | **Implemented** — GET only, except the two `PUT /api/admin/ai/*-models/active` (switch the active model version, forwards `X-User-Id`); JWT + `order:manage`; sends `X-Internal-Key`. See [Admin AI & analytics](#admin-ai--analytics) |
 
 > **Edge checks on every route:** id path params must be UUIDs (else **400**, Vietnamese
 > message) and are URL-encoded before they are put into a downstream URL. A product `slug`
-> must match `^[a-z0-9]+(-[a-z0-9]+)*$` (case-insensitive) and the saga-log `:date`
-> `YYYY-MM-DD`, else **400**. Uploads without a `file` part → **400**; over the limit →
+> must match `^[a-z0-9]+(-[a-z0-9]+)*$` (case-insensitive), the saga-log `:date`
+> `YYYY-MM-DD`, an AI model `:version` `^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$` and a model report
+> file `:name` `^[a-z0-9_]+\.png$`, else **400**. Uploads without a `file` part → **400**; over the limit →
 > **413** `PAYLOAD_TOO_LARGE`.
 >
 > Public catalog reads remain unauthenticated. Product writes require `product:manage`; Brand
@@ -42,14 +43,26 @@ permissions, applies rate-limiting and gives every request an `X-Request-Id`.
 Every route needs JWT + permission `order:manage` (no dedicated permission yet) and is
 forwarded with `X-Internal-Key: <INTERNAL_API_KEY>` (same value as in both Python services).
 On the four `/api/admin/analytics/*` routes the query is validated here: a param not listed
-below, a bad format, or a value out of range → **400** `VALIDATION_FAILED`. The two
+below, a bad format, or a value out of range → **400** `VALIDATION_FAILED`. The
 `/api/admin/ai/*` routes take no query and ignore extra params. Only the params the caller sent are forwarded (defaults,
 `from <= to` and the 90-day limit are checked upstream; their 400 is passed through).
+The two `PUT …/active` routes take the body `{ "version": "<version>" }` (same pattern as
+`:version`, else **400** `VALIDATION_FAILED`) and also send `X-User-Id` from the JWT. Response
+bodies (the version list, a version's detail, a report image as base64 JSON) pass through
+unchanged; upstream 400 / 404 / 409 are passed through too.
 
 | Route | Upstream | Query |
 |---|---|---|
 | `GET /api/admin/ai/face-shape-model` | face-processing `GET /admin/model-info` | — |
 | `GET /api/admin/ai/preference-model` | recommendation `GET /admin/model-info` | — |
+| `GET /api/admin/ai/face-shape-models` | face-processing `GET /admin/models` | — |
+| `GET /api/admin/ai/face-shape-models/:version` | face-processing `GET /admin/models/{version}` | — |
+| `GET /api/admin/ai/face-shape-models/:version/files/:name` | face-processing `GET /admin/models/{version}/files/{name}` | — |
+| `PUT /api/admin/ai/face-shape-models/active` | face-processing `PUT /admin/models/active` | — |
+| `GET /api/admin/ai/preference-models` | recommendation `GET /admin/models` | — |
+| `GET /api/admin/ai/preference-models/:version` | recommendation `GET /admin/models/{version}` | — |
+| `GET /api/admin/ai/preference-models/:version/files/:name` | recommendation `GET /admin/models/{version}/files/{name}` | — |
+| `PUT /api/admin/ai/preference-models/active` | recommendation `PUT /admin/models/active` | — |
 | `GET /api/admin/analytics/events/daily` | recommendation `GET /admin/analytics/events/daily` | `from`, `to`, `source` |
 | `GET /api/admin/analytics/funnel` | recommendation `GET /admin/analytics/funnel` | `from`, `to`, `source` |
 | `GET /api/admin/analytics/top-products` | recommendation `GET /admin/analytics/top-products` | `from`, `to`, `source`, `eventType`, `limit` |

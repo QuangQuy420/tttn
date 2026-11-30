@@ -1,15 +1,25 @@
 import {
+  Body,
   Controller,
   Get,
+  Param,
+  Put,
   Query,
+  Req,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { JwtGuard } from '../auth/jwt.guard';
+import { Request } from 'express';
+import { AuthenticatedUser, JwtGuard } from '../auth/jwt.guard';
 import { RequirePermission } from '../auth/permissions.decorator';
 import { PermissionsGuard } from '../auth/permissions.guard';
+import {
+  ModelReportFilePipe,
+  ModelVersionPipe,
+} from '../common/pattern.pipe';
 import { AdminAnalyticsProxyService } from '../services/admin-analytics-proxy.service';
+import { ActivateModelDto } from './dto/activate-model.dto';
 import {
   AnalyticsEventsQueryDto,
   AnalyticsRangeQueryDto,
@@ -22,6 +32,11 @@ const queryValidationPipe = new ValidationPipe({
   transform: true,
 });
 
+const bodyValidationPipe = new ValidationPipe({
+  whitelist: true,
+  forbidNonWhitelisted: true,
+});
+
 /** Only the query values the caller actually sent (upstream applies the defaults). */
 function definedParams(query: object): Record<string, unknown> {
   return Object.fromEntries(
@@ -31,9 +46,12 @@ function definedParams(query: object): Record<string, unknown> {
 
 /**
  * Thin controller: delegates to `AdminAnalyticsProxyService` — no
- * forwarding/HTTP logic here. Read-only info about the two AI models
- * (face shape, PreferenceScore). Reuses `order:manage` as the admin
- * permission (no dedicated permission is seeded yet).
+ * forwarding/HTTP logic here. Info about the two AI models (face shape,
+ * PreferenceScore): the active model, the version list, one version's
+ * detail and report images, and the switch of the active version (the
+ * only write; `X-User-Id` is taken from the verified JWT). Reuses
+ * `order:manage` as the admin permission (no dedicated permission is
+ * seeded yet).
  */
 @Controller('api/admin/ai')
 export class AdminAiController {
@@ -53,6 +71,92 @@ export class AdminAiController {
   @RequirePermission('order:manage')
   getPreferenceModel(): Promise<unknown> {
     return this.adminAnalyticsProxyService.getPreferenceModelInfo();
+  }
+
+  @Get('face-shape-models')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  listFaceShapeModels(): Promise<unknown> {
+    return this.adminAnalyticsProxyService.listFaceShapeModels();
+  }
+
+  @Get('face-shape-models/:version')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  getFaceShapeModelVersion(
+    @Param('version', ModelVersionPipe) version: string,
+  ): Promise<unknown> {
+    return this.adminAnalyticsProxyService.getFaceShapeModel(version);
+  }
+
+  @Get('face-shape-models/:version/files/:name')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  getFaceShapeModelFile(
+    @Param('version', ModelVersionPipe) version: string,
+    @Param('name', ModelReportFilePipe) name: string,
+  ): Promise<unknown> {
+    return this.adminAnalyticsProxyService.getFaceShapeModelFile(
+      version,
+      name,
+    );
+  }
+
+  @Put('face-shape-models/active')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  @UsePipes(bodyValidationPipe)
+  activateFaceShapeModel(
+    @Body() body: ActivateModelDto,
+    @Req() request: Request & { user: AuthenticatedUser },
+  ): Promise<unknown> {
+    return this.adminAnalyticsProxyService.activateFaceShapeModel(
+      body,
+      request.user.userId,
+    );
+  }
+
+  @Get('preference-models')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  listPreferenceModels(): Promise<unknown> {
+    return this.adminAnalyticsProxyService.listPreferenceModels();
+  }
+
+  @Get('preference-models/:version')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  getPreferenceModelVersion(
+    @Param('version', ModelVersionPipe) version: string,
+  ): Promise<unknown> {
+    return this.adminAnalyticsProxyService.getPreferenceModel(version);
+  }
+
+  @Get('preference-models/:version/files/:name')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  getPreferenceModelFile(
+    @Param('version', ModelVersionPipe) version: string,
+    @Param('name', ModelReportFilePipe) name: string,
+  ): Promise<unknown> {
+    return this.adminAnalyticsProxyService.getPreferenceModelFile(
+      version,
+      name,
+    );
+  }
+
+  @Put('preference-models/active')
+  @UseGuards(JwtGuard, PermissionsGuard)
+  @RequirePermission('order:manage')
+  @UsePipes(bodyValidationPipe)
+  activatePreferenceModel(
+    @Body() body: ActivateModelDto,
+    @Req() request: Request & { user: AuthenticatedUser },
+  ): Promise<unknown> {
+    return this.adminAnalyticsProxyService.activatePreferenceModel(
+      body,
+      request.user.userId,
+    );
   }
 }
 

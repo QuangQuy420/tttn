@@ -8,6 +8,8 @@ numpy
 # scikit-learn/joblib it was saved with.
 scikit-learn==1.9.1
 joblib==1.6.0
+# v5 (XGBoost) model pickle needs it at load; same pin as recommendation-service and the model card.
+xgboost==3.2.0
 pillow
 boto3
 pydantic-settings

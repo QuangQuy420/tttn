@@ -27,7 +27,8 @@ finalScore = α · preferenceScore + β · faceFitScore        (all three in [0,
   product choice, not the experiment's val-selected config (`none`, 0.995 / 0.005) — see
   `ml/recommendation/reports/hybrid/SUMMARY.md`. Effective values:
   - `β = 0` when the user has no face analysis (or face-processing-service is down / times out).
-  - `α = 0` when `PREFERENCE_MODEL_VERSION` is empty (legacy mode: no model loaded).
+  - `α = 0` in legacy (popularity) mode: no model loaded — no version chosen on the admin page
+    and `PREFERENCE_MODEL_VERSION` empty (see "Active preference model" below).
 - Ties in `finalScore` are broken by popularity (descending).
 
 ## `RecommendedProductDto` (each item of `POST /recommend` and `for-you`)
@@ -119,9 +120,11 @@ gateway forwards the query string and sets `X-User-Id` from the token.
 
 ## Admin endpoints (`/admin/*`)
 
-Read-only admin views (`.planning/2026-09-29-15-admin-ai-analytics.md`, plan 15). Gateway:
-`/api/admin/ai/preference-model` and `/api/admin/analytics/{events/daily,funnel,top-products}`
-(JWT + `order:manage`, see `api-gateway/README.md`).
+Admin views (`.planning/2026-09-29-15-admin-ai-analytics.md`, plan 15) and the model versions of
+the "Model AI" page (`.planning/2026-11-30-admin-ai-model-versions.md`). Gateway:
+`/api/admin/ai/preference-model`, `/api/admin/ai/preference-models*` and
+`/api/admin/analytics/{events/daily,funnel,top-products}` (JWT + `order:manage`, see
+`api-gateway/README.md`).
 
 | | |
 |---|---|
@@ -143,7 +146,7 @@ Read-only admin views (`.planning/2026-09-29-15-admin-ai-analytics.md`, plan 15)
 ### `GET /admin/model-info`
 
 ```jsonc
-{ "loaded": true,                      // false in legacy mode (PREFERENCE_MODEL_VERSION empty)
+{ "loaded": true,                      // false in legacy mode (no admin choice, PREFERENCE_MODEL_VERSION empty)
   "version": "v1-sim-20261110-xgbrank", "algorithm": "XGBoost ranker", "objective": "rank:ndcg",
   "createdAt": "2026-11-10T10:10:37+00:00", // model card `created_at`
   "metrics": { "ndcgAt10": 0.2354, "hitRateAt10": 0.4462,   // model card metrics.test[*].mean (full float, rounded here)
@@ -153,6 +156,99 @@ Read-only admin views (`.planning/2026-09-29-15-admin-ai-analytics.md`, plan 15)
 
 `loaded = false` → `version`, `algorithm`, `objective`, `createdAt`, `metrics` are `null`;
 `alpha`, `beta`, `preferenceNorm` are always set. A key missing from the card → `null`.
+Describes the live model (it follows `PUT /admin/models/active`).
+
+### Active preference model
+
+- Versions = the folders of `models/preference/` (each `model.json` + `model_card.json`, optional
+  `report/` bundle written by `ml/recommendation` `make export` / `make export-report`).
+- `recommendation_db.model_settings` (`key` PK varchar(64), `value` text, `updated_at` timestamptz,
+  `updated_by` uuid null) holds the admin choice in the row `key = 'active_model_version'`.
+- **Startup resolution order:** the DB row if present and loadable → `PREFERENCE_MODEL_VERSION`
+  → (both empty) legacy popularity mode. A DB row that fails to load, or a DB that cannot be read
+  within 5 s, logs a WARNING and falls back to the env version; a failing env version still stops
+  the startup. So the `.env` value is only the default until a version is chosen on the page.
+- **Runtime switch** (`PUT /admin/models/active`): the candidate is loaded off the event loop, the
+  row is upserted, then the in-memory model is swapped — no restart. A failed load or DB write
+  leaves the live model unchanged. Requests already running finish with the model they started
+  with; the next `for-you` answers and impressions carry the new `modelVersion`. Allowed in
+  popularity mode (it switches the service to `mode: "model"`). One process, so the swap is
+  per process.
+
+Error messages of the four `/admin/models*` routes (`version` / `name` are checked before any file
+is read):
+
+| Case | Status | `message` |
+|---|---|---|
+| `version` does not match `^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$` | 400 `BAD_REQUEST` | `Tên phiên bản không hợp lệ` |
+| `name` does not match `^[a-z0-9_]+\.png$` | 400 `BAD_REQUEST` | `Tên tệp không hợp lệ` |
+| version folder (or its card) not found | 404 `NOT_FOUND` | `Không tìm thấy phiên bản mô hình` |
+| file not in that version's `report/` | 404 `NOT_FOUND` | `Không tìm thấy tệp báo cáo` |
+| file larger than 1 MB | 400 `BAD_REQUEST` | `Tệp báo cáo quá lớn` |
+| candidate fails the load checks (PUT) | 400 `BAD_REQUEST` | `Không thể nạp phiên bản này: <lý do>` — `<lý do>` is one of `thiếu tệp mô hình`, `không đọc được model card`, `lược đồ đặc trưng không khớp`, `model card thiếu thông tin bắt buộc`, `không nạp được tệp mô hình` (never a path; the full error is logged as a WARNING) |
+| `X-User-Id` missing / not a UUID (PUT) | 400 `BAD_REQUEST` | `Thiếu header bắt buộc 'X-User-Id'.` / `Header 'X-User-Id' phải là UUID hợp lệ.` |
+| PUT body without a string `version` | 400 `VALIDATION_FAILED` | `Dữ liệu không hợp lệ.` |
+
+### `GET /admin/models`
+
+```jsonc
+{ "mode": "model",                           // "model" | "popularity"
+  "activeVersion": "v1-sim-20261110-xgbrank", // folder name of the in-memory model; null in popularity mode
+  "updatedAt": "2026-11-30T09:43:29+00:00",  // model_settings row; null when no row or it names
+  "updatedBy": "uuid",                       // another version than activeVersion
+  "items": [ { "version": "v1-sim-20261110-xgbrank", "algorithm": "XGBoost ranker",
+               "trainedAt": "2026-11-10T10:10:37+00:00",   // card trained_at ?? created_at (= export time)
+               "headlineMetrics": [ { "key": "ndcgAt10", "value": 0.2354 },     // card metrics.test[*].mean
+                                    { "key": "hitRateAt10", "value": 0.4462 } ], // null when absent
+               "isActive": true, "hasReport": true } ] }  // hasReport: report/ holds >= 1 .png
+```
+
+`items` sorted by `trainedAt` descending; a folder without a readable `model_card.json` (or whose
+name does not match the version pattern) is skipped. At most one item has `isActive: true`, none in
+popularity mode.
+
+### `GET /admin/models/{version}`
+
+```jsonc
+{ "version": "v1-sim-20261110-xgbrank", "algorithm": "XGBoost ranker", "objective": "rank:ndcg",
+  "labelDefinition": "graded 0-4", "trainedAt": "…", "createdAt": "…", "isActive": true,
+  "modelSizeMb": 2.03, "bestParams": { /* card best_params */ }, "calibration": { /* card calibration */ },
+  "featureNames": [ /* 63 */ ], "featureSchemaVersion": "rec-v1", "usesFaceShapeFeatures": false,
+  "priceBandEdges": [ /* … */ ],
+  "metrics": { "valNdcgAt10": 0.3816,                    // card metrics.val["ndcg@10"]
+               "brierVal": 0.0164, "brierTest": 0.0158,  // card metrics.brier.{val,test}
+               "nUsers": 1728, "coverageAt10": 1.0,      // card metrics.test[...].mean
+               "test": { "ndcgAt5": { "mean": 0.1788, "ciLow": 0.1636, "ciHigh": 0.1939 },
+                         "ndcgAt10": {…}, "hitRateAt5": {…}, "hitRateAt10": {…},
+                         "precisionAt5": {…}, "precisionAt10": {…}, "recallAt5": {…}, "recallAt10": {…} } },
+  "trainingData": { "source": "simulated", "users": 1859, "items": 60, "events": 44390,
+                    "catalogSource": "seed", "seeds": { "dataset": 42, "sim": 42, "train": 42 } },
+  "libraryVersions": { /* card library_versions */ },
+  "ranking": { "alpha": 0.6, "beta": 0.4, "preferenceNorm": "rank" },  // current service settings
+  "report": {                                            // null when report/ has no .png
+    "comparison": [ { "key": "xgbrank", "valNdcgAt10": 0.3816,
+                      "ndcgAt10": { "mean", "ciLow", "ciHigh" }, "hitRateAt10": { "mean", "ciLow", "ciHigh" },
+                      "isBest": true } ],
+    "images": [ { "name": "feature_importance.png" } /* every report/*.png, sorted by name */ ] } }
+```
+
+- `comparison`: one row per key of `all_users` in `report/preference_results.json`, in file order;
+  `valNdcgAt10` ← `models[key]["val_ndcg@10"]`; `isBest` = `key == best`. Empty when that file is
+  missing.
+- A card key that is missing → `null` (lists → `[]`, CI objects → nulls inside).
+
+### `GET /admin/models/{version}/files/{name}`
+
+```jsonc
+{ "name": "metrics_bar.png", "contentType": "image/png", "dataBase64": "iVBORw0…" }
+```
+
+PNG only, one file per request (≤ 1 MB, ~1.33× in base64).
+
+### `PUT /admin/models/active`
+
+Header `X-User-Id` (UUID, set by api-gateway from the admin's JWT); body `{ "version": "…" }`.
+Returns the full `GET /admin/models` body after the change.
 
 ### `GET /admin/analytics/events/daily?from=&to=&source=`
 
@@ -200,7 +296,7 @@ One entry per day of the range, ascending; every day has all 5 keys (0 when no e
 |---|---|---|
 | product-service | `GET /products?page=n&limit=100` (all pages; cached in Redis, see below) | candidate catalog; admin top-products names |
 | face-processing-service | `GET /internal/users/{userId}/latest-analysis`, `GET /internal/analyses/{analysisId}?userId=` (`X-Internal-Key`) — see `face-processing-service.md` | face-shape probabilities |
-| `recommendation_db` | `interactions` (read), `recommendation_impressions` (write) | behavior history, popularity, impression log |
+| `recommendation_db` | `interactions` (read), `recommendation_impressions` (write), `model_settings` (read / write) | behavior history, popularity, impression log, admin-chosen preference model |
 
 Every outgoing call carries the incoming `X-Request-Id` (see `README.md`).
 

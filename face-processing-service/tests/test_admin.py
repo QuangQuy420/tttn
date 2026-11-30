@@ -5,19 +5,26 @@ No real DB — the repository and the classifier are small in-memory fakes; the 
 override `get_admin_service` with a real `AdminService` built on those fakes.
 """
 import asyncio
+import base64
 import datetime as dt
+import json
 import os
+import uuid
 from collections.abc import Iterator
+from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import Settings, get_settings
 from app.db.models import FaceShape
 from app.main import app
+from app.repositories.model_settings_repository import get_model_settings_repository
+from app.services import admin_service, face_classifier
 from app.services.admin_service import AdminService, get_admin_service
-from app.services.face_classifier import RuleBasedClassifier
+from app.services.face_classifier import RuleBasedClassifier, load_classifier
 
 _INTERNAL_KEY = {"X-Internal-Key": os.environ["INTERNAL_API_KEY"]}
 _VN = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -180,3 +187,206 @@ def test_get_face_shapes_with_bad_range_returns_400_vietnamese_ac11(
     assert body["success"] is False
     assert body["message"] == message
     assert repo.calls == []
+
+
+# --- Plan 2026-11-30 (admin AI model versions): /admin/models* -----------------------------
+
+_ALL_VERSIONS = [  # newest training run first (items are sorted by `trainedAt` descending)
+    "v5-full-real-synth-20261019-xgb",
+    "v4-curated-real-synth-20261018-svm",
+    "v3-curated-real-20261018-svm",
+    "v2-full-real-20261005-svm",
+    "v1-full-real-20260930-svm",
+]
+_ENV_VERSION = "v2-full-real-20261005-svm"
+_V1_VERSION = "v1-full-real-20260930-svm"
+_ADMIN_ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b"
+
+
+class FakeModelSettingsRepository:
+    """In-memory `model_settings` row — no database."""
+
+    def __init__(self) -> None:
+        self.row: SimpleNamespace | None = None
+        self.writes: list[tuple[str, uuid.UUID]] = []
+
+    async def get_active_model_version(self):
+        return self.row
+
+    async def set_active_model_version(self, version: str, updated_by: uuid.UUID):
+        self.writes.append((version, updated_by))
+        self.row = SimpleNamespace(
+            value=version,
+            updated_at=dt.datetime(2026, 11, 30, 9, 0, tzinfo=dt.timezone.utc),
+            updated_by=updated_by,
+        )
+        return self.row
+
+
+@pytest.fixture
+def settings_repo() -> FakeModelSettingsRepository:
+    return FakeModelSettingsRepository()
+
+
+@pytest.fixture
+def live_env_model(monkeypatch: pytest.MonkeyPatch):
+    """The live classifier holder starts on the env version; restored after the test."""
+    monkeypatch.setattr(
+        face_classifier,
+        "_classifier",
+        load_classifier(Settings(FACE_SHAPE_CLASSIFIER="ml", FACE_SHAPE_MODEL_VERSION=_ENV_VERSION)),
+    )
+    return face_classifier.get_face_shape_classifier()
+
+
+@pytest.fixture
+def models_client(
+    settings_repo: FakeModelSettingsRepository, live_env_model
+) -> Iterator[TestClient]:
+    app.dependency_overrides[get_model_settings_repository] = lambda: settings_repo
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_list_models_returns_every_version_with_exactly_one_active_ac1_ac3(
+    models_client: TestClient,
+) -> None:
+    response = models_client.get("/admin/models", headers=_INTERNAL_KEY)
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["mode"] == "ml"
+    assert data["activeVersion"] == _ENV_VERSION
+    assert data["updatedAt"] is None and data["updatedBy"] is None  # no row stored yet
+    assert [item["version"] for item in data["items"]] == _ALL_VERSIONS
+    assert [item["version"] for item in data["items"] if item["isActive"]] == [_ENV_VERSION]
+    for item in data["items"]:
+        assert [metric["key"] for metric in item["headlineMetrics"]] == ["accuracy", "macroF1"]
+        assert all(metric["value"] is not None for metric in item["headlineMetrics"])
+        assert item["hasReport"] is True
+
+
+def test_model_detail_of_v5_has_training_date_comparison_and_images_ac5_ac7_ac8_ac26(
+    models_client: TestClient,
+) -> None:
+    response = models_client.get(
+        "/admin/models/v5-full-real-synth-20261019-xgb", headers=_INTERNAL_KEY
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["algorithm"] == "XGBoost"
+    assert data["trainedAt"] == "2026-10-19T03:19:03+00:00"  # run time, not export time
+    assert data["isActive"] is False
+    assert set(data["metrics"]["perClass"]) == {shape.value for shape in FaceShape}
+    comparison = data["report"]["comparison"]
+    assert [row["algo"] for row in comparison] == [
+        "rule_v0", "rule_v1_literature", "rule_v1_fitted", "svm", "rf", "xgb"
+    ]
+    assert [row["algo"] for row in comparison if row["isBest"]] == ["xgb"]
+    assert {"name": "confusion_xgb.png"} in data["report"]["images"]
+
+
+def test_model_file_returns_the_png_as_base64_ac8(models_client: TestClient) -> None:
+    response = models_client.get(
+        f"/admin/models/{_ENV_VERSION}/files/confusion_svm.png", headers=_INTERNAL_KEY
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["name"] == "confusion_svm.png"
+    assert data["contentType"] == "image/png"
+    assert base64.b64decode(data["dataBase64"]).startswith(b"\x89PNG")
+
+
+@pytest.mark.parametrize(
+    ("path", "message"),
+    [
+        (f"/admin/models/{_ENV_VERSION}/files/..%5Cmodel_card.json", "Tên tệp không hợp lệ"),
+        ("/admin/models/v2..%5Cx/files/confusion_svm.png", "Tên phiên bản không hợp lệ"),
+    ],
+)
+def test_model_file_with_dotdot_returns_400_without_reading_a_file_ac22(
+    models_client: TestClient, monkeypatch: pytest.MonkeyPatch, path: str, message: str
+) -> None:
+    def must_not_read(*args, **kwargs):
+        raise AssertionError("a report file was read for an invalid name")
+
+    monkeypatch.setattr(admin_service, "_read_report_file", must_not_read)
+
+    response = models_client.get(path, headers=_INTERNAL_KEY)
+
+    assert response.status_code == 400
+    assert response.json()["message"] == message
+
+
+def test_activate_switches_the_live_model_and_persists_the_row_ac12_ac15_ac30(
+    models_client: TestClient, settings_repo: FakeModelSettingsRepository
+) -> None:
+    response = models_client.put(
+        "/admin/models/active",
+        json={"version": _V1_VERSION},
+        headers={**_INTERNAL_KEY, "X-User-Id": _ADMIN_ID},
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["activeVersion"] == _V1_VERSION
+    assert [item["version"] for item in data["items"] if item["isActive"]] == [_V1_VERSION]
+    assert data["updatedBy"] == _ADMIN_ID
+    assert data["updatedAt"] is not None
+    assert settings_repo.writes == [(_V1_VERSION, uuid.UUID(_ADMIN_ID))]
+    # Next request (no restart) is served by the new model.
+    assert face_classifier.get_face_shape_classifier().version == _V1_VERSION
+
+
+def test_activate_of_a_broken_version_returns_400_and_keeps_the_live_model_ac17(
+    models_client: TestClient,
+    settings_repo: FakeModelSettingsRepository,
+    live_env_model,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    # A version folder with a card but no `model.joblib`.
+    broken = tmp_path / "v9-broken-20261130-svm"
+    broken.mkdir()
+    card = json.loads(
+        (Path(face_classifier.MODELS_DIR) / _ENV_VERSION / "model_card.json").read_text()
+    )
+    (broken / "model_card.json").write_text(json.dumps({**card, "version": broken.name}))
+    monkeypatch.setattr(face_classifier, "MODELS_DIR", str(tmp_path))
+
+    response = models_client.put(
+        "/admin/models/active",
+        json={"version": broken.name},
+        headers={**_INTERNAL_KEY, "X-User-Id": _ADMIN_ID},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["message"].startswith("Không thể nạp phiên bản này: ")
+    assert face_classifier.get_face_shape_classifier() is live_env_model
+    assert settings_repo.writes == []
+
+
+def test_activate_in_rule_mode_returns_409_ac29(
+    models_client: TestClient,
+    settings_repo: FakeModelSettingsRepository,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(face_classifier, "_classifier", RuleBasedClassifier())
+    app.dependency_overrides[get_settings] = lambda: Settings(FACE_SHAPE_CLASSIFIER="rule")
+
+    response = models_client.put(
+        "/admin/models/active",
+        json={"version": _V1_VERSION},
+        headers={**_INTERNAL_KEY, "X-User-Id": _ADMIN_ID},
+    )
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["error"]["code"] == "CONFLICT"
+    assert body["message"] == "Service đang ở chế độ luật ngưỡng do cấu hình"
+    assert settings_repo.writes == []
+    assert face_classifier.get_face_shape_classifier().version == "rule-v0"

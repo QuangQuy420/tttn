@@ -115,7 +115,7 @@ Every step is also a module: `python -m faceshape.<stage>.<step> --config config
 | `common.py` | shared config / `DataPaths` / CLI helpers used by every step |
 | `dataset/` | collect + clean the dataset (plan 06): `download`, `manifest`, `contact_sheet`, `dedup`, `identity`, `sample`, `split`, `dataset_card` |
 | `features/` | landmarks -> geometric features: `extract_landmarks`, `build_features` |
-| `training/` | model training (plan 07): `shared` (dataset loading, estimators, best-model helpers), `tune`, `calibrate`, `export` |
+| `training/` | model training (plan 07): `shared` (dataset loading, estimators, best-model helpers), `tune`, `calibrate`, `export`, `export_report` |
 | `evaluation/` | scoring on test + experiments: `baselines` (rule-based), `evaluate`, `ablation` |
 
 | make target | module | output (under the dataset `data/datasets/full-real/`; `download` under `data/inputs/`) |
@@ -158,6 +158,29 @@ git-ignored; only code, config, docs and `reports/` are committed (`reports/READ
 training run; `make train evaluate ablation export` need `RUN_NAME=v<N>-<data>-<YYYYMMDD>`, which also puts the
 models in `data/runs/<RUN_NAME>/models/`).
 Thresholds, class map and seeds are in `face-shape/config.yaml`.
+
+### Export + report bundle (plan 2026-11-30)
+
+`make export DATA=<dataset> RUN_NAME=<run>` writes `face-processing-service/models/face_shape/<run>-<algo>/`
+with `model.joblib`, `model_card.json` and a `report/` folder, which the admin page "Model AI" shows:
+
+- It refuses a version folder that already exists (an exported model is never overwritten - pick a new `RUN_NAME`).
+- The card gets `trained_at` = `created_at` of `reports/runs/<run>/tuning.json` (the training time; `created_at`
+  of the card is the export time). Older cards (v1, v2) have no `trained_at`; the service then shows `created_at`.
+- `report/` = whichever of `confusion_*.png`, `calibration_*.png`, `metrics_*.json`, `classification_report_*.txt`
+  and `summary.md` exist in `reports/runs/<run>/` (missing files are skipped). Guards: each file <= 1 MB, the
+  whole bundle <= 5 MB, names lowercase `[a-z0-9_]` + extension. Any failure after the folder is created
+  removes the new version folder.
+
+`make export-report RUN_NAME=<run> VERSION=<run>-<algo>` copies the same bundle into an **already exported**
+version folder (used for v1 and v2, exported before the bundle existed). It never touches `model.joblib` /
+`model_card.json`, replaces an existing `report/`, and checks that `VERSION` starts with `RUN_NAME-` and that
+`metrics_<algo>.json` accuracy / macro-F1 are present and equal the card's test values. The bundle guards run
+before an existing `report/` is touched; a copy error removes only `report/`.
+
+The five committed versions: `v1-full-real-20260930-svm`, `v2-full-real-20261005-svm`, `v3-curated-real-20261018-svm`,
+`v4-curated-real-synth-20261018-svm`, `v5-full-real-synth-20261019-xgb` (XGBoost: its `classes_` are the integers
+`0..5`, mapped to the card's `classes` by the service; it needs `xgboost==3.2.0` installed).
 
 ## recommendation/
 

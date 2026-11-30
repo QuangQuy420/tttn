@@ -15,7 +15,8 @@ personalized ranker (PreferenceScore).
   (400 otherwise): personal list from the user's behavior + their latest (or chosen) face
   analysis; purchased products are left out; top-10 has at most 3 per frame shape and 3 per
   brand; one row is logged to `recommendation_impressions`.
-- PreferenceScore: XGBoost ranker from `models/preference/<PREFERENCE_MODEL_VERSION>/`
+- PreferenceScore: XGBoost ranker from `models/preference/<version>/` — the version chosen on
+  the admin "Model AI" page (saved in `model_settings`), else `PREFERENCE_MODEL_VERSION`
   (cold-start users → normalized popularity). FaceFitScore: face-shape probabilities ×
   the face-shape → frame-shape table (`app/core/face_shape_mapping.py` ÷ 10).
 - Fetches products from `product-service` over REST (East-West; the catalog is cached in
@@ -36,7 +37,7 @@ app/
   routers/        # recommend (+ /health, /health/ready), internal (/internal/*), admin (/admin/*)
   services/       # hybrid ranking (pure) + recommendation use-cases; behavior event ingest
   repositories/   # product-service + face-processing clients; Redis catalog cache; interactions / impressions repos; RabbitMQ consumers
-  db/             # SQLAlchemy async engine/session + ORM models (interactions, impressions)
+  db/             # SQLAlchemy async engine/session + ORM models (interactions, impressions, model_settings)
   schemas/        # Pydantic DTOs (incl. the behavior event payload)
   core/           # config, internal-key auth, face-shape→frame mapping config, model registry, request id + logging
   ml/             # features.py — pure ranker features (numpy only), shared with ml/recommendation
@@ -44,6 +45,7 @@ app/
                   # face_fit.py — face-shape probabilities → FaceFitScore (pure)
 models/
   preference/<version>/  # exported PreferenceScore model: model.joblib or model.json + model_card.json
+                         # + report/ (evaluation report bundle shown on the admin page; ml/recommendation `make export-report`)
 alembic/          # migrations — run by entrypoint.sh (`alembic upgrade head`) on start
 tests/            # unit tests
 ```
@@ -54,7 +56,8 @@ tests/            # unit tests
   `context` JSONB, `received_at`) and table `recommendation_impressions` (one row per
   `for-you` answer: `user_id`, `created_at`, `product_ids` uuid[], `scores` JSONB
   `{productId: {preference, faceFit, final}}`, `alpha`, `beta`, `model_version`,
-  `face_analysis_id`).
+  `face_analysis_id`) and table `model_settings` (`key` PK, `value`, `updated_at`,
+  `updated_by`; row `active_model_version` = the preference model chosen on the admin page).
 - The container runs `alembic upgrade head` before starting uvicorn (`entrypoint.sh`).
 - New migration after a model change: `alembic revision --autogenerate -m "<desc>"`
   (with `DATABASE_URL` pointing at a running Postgres), then review it.
@@ -143,10 +146,16 @@ return the usual `{success, message, data}` envelope.
   last `days` UTC days including today (`days` 1–90).
 
 ## Admin endpoints
-Read-only, for the admin pages through api-gateway (`/api/admin/ai/*`, `/api/admin/analytics/*`).
+For the admin pages through api-gateway (`/api/admin/ai/*`, `/api/admin/analytics/*`).
 Same `X-Internal-Key` rule (403). `from`/`to` are `Asia/Ho_Chi_Minh` days (default: last 30,
 max 90); `source` = `real` (default, no simulator) | `simulator` | `all`.
-- `GET /admin/model-info` — loaded preference model card + configured α / β / `PREFERENCE_NORM`.
+- `GET /admin/model-info` — live preference model card + configured α / β / `PREFERENCE_NORM`.
+- `GET /admin/models` — every version folder of `models/preference/` (+ mode, active version,
+  last change); `GET /admin/models/{version}` — card details + report tables;
+  `GET /admin/models/{version}/files/{name}` — one report PNG as base64.
+- `PUT /admin/models/active` (`X-User-Id`, body `{ "version" }`) — loads the version, saves it in
+  `model_settings` and swaps the live model without a restart (a version that fails to load →
+  400, live model unchanged). Also works in legacy mode (it turns the model on).
 - `GET /admin/analytics/events/daily?from=&to=&source=` — counts per day for the 5 funnel types.
 - `GET /admin/analytics/funnel?from=&to=&source=` — distinct users per event type.
 - `GET /admin/analytics/top-products?from=&to=&source=&eventType=&limit=` — top products with
@@ -166,10 +175,13 @@ catalog cache; if Redis is unreachable the cache is skipped and every request re
 `product-service`.
 
 **Your real `.env` also needs `PREFERENCE_MODEL_VERSION`** (e.g.
-`v1-sim-20261110-xgbrank`). Without it the service runs in **legacy mode**: no model is
-loaded, preference = popularity and α = 0 (the response reports `alpha: 0`). If the folder
-is missing, its `feature_schema_version` differs from the code, or its card lacks
-`price_band_edges` / `calibration.{method,a,b,raw_score}`, the app does not start.
+`v1-sim-20261110-xgbrank`) — the **default** model. A version chosen on the admin "Model AI"
+page (`model_settings` row) wins over it at startup; if that version cannot be loaded, or the
+database cannot be read, the service logs a WARNING and uses `PREFERENCE_MODEL_VERSION`. With
+neither, the service runs in **legacy mode**: no model is loaded, preference = popularity and
+α = 0 (the response reports `alpha: 0`). If the `PREFERENCE_MODEL_VERSION` folder is missing,
+its `feature_schema_version` differs from the code, or its card lacks `price_band_edges` /
+`calibration.{method,a,b,raw_score}`, the app does not start.
 `FACE_PROCESSING_SERVICE_URL`, `RANK_ALPHA` / `RANK_BETA` (0.6 / 0.4),
 `PREFERENCE_NORM` (`rank` = preference ranked over the candidates, in [0, 1]; `none` = calibrated
 score as is — the defaults are a product choice, see

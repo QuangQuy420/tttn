@@ -5,13 +5,19 @@
 // params its route accepts — an extra param is rejected with 400.
 
 import type {
+  ActivateModelRequest,
   AnalyticsEventsParams,
   AnalyticsRangeParams,
   DailyEventCounts,
   FaceShapeDistribution,
+  FaceShapeModelDetail,
   FaceShapeModelInfo,
+  FaceShapeModelList,
   Funnel,
+  ModelReportFile,
+  PreferenceModelDetail,
   PreferenceModelInfo,
+  PreferenceModelList,
   TopProducts,
   TopProductsParams,
 } from "@/types/admin-analytics";
@@ -49,6 +55,76 @@ export function getFaceShapeModelInfo(token: string): Promise<FaceShapeModelInfo
 
 export function getPreferenceModelInfo(token: string): Promise<PreferenceModelInfo> {
   return adminGet<PreferenceModelInfo>(token, "/admin/ai/preference-model");
+}
+
+// Model versions (plan 2026-11-30-admin-ai-model-versions, T21) — list / detail / one report PNG
+// (base64 in JSON, so it goes through the authenticated gateway) / switch the served version.
+const FACE_SHAPE_MODELS_PATH = "/admin/ai/face-shape-models";
+const PREFERENCE_MODELS_PATH = "/admin/ai/preference-models";
+
+function versionPath(basePath: string, version: string): string {
+  return `${basePath}/${encodeURIComponent(version)}`;
+}
+
+function reportFilePath(basePath: string, version: string, name: string): string {
+  return `${versionPath(basePath, version)}/files/${encodeURIComponent(name)}`;
+}
+
+function activateModel<T>(token: string, basePath: string, version: string): Promise<T> {
+  const payload: ActivateModelRequest = { version };
+  return apiFetchData<T>(`${basePath}/active`, {
+    method: "PUT",
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getFaceShapeModels(token: string): Promise<FaceShapeModelList> {
+  return adminGet<FaceShapeModelList>(token, FACE_SHAPE_MODELS_PATH);
+}
+
+export function getFaceShapeModelDetail(token: string, version: string): Promise<FaceShapeModelDetail> {
+  return adminGet<FaceShapeModelDetail>(token, versionPath(FACE_SHAPE_MODELS_PATH, version));
+}
+
+export function getFaceShapeModelFile(
+  token: string,
+  version: string,
+  name: string,
+): Promise<ModelReportFile> {
+  return adminGet<ModelReportFile>(token, reportFilePath(FACE_SHAPE_MODELS_PATH, version, name));
+}
+
+// Returns the full list after the switch.
+export function activateFaceShapeModel(token: string, version: string): Promise<FaceShapeModelList> {
+  return activateModel<FaceShapeModelList>(token, FACE_SHAPE_MODELS_PATH, version);
+}
+
+export function getPreferenceModels(token: string): Promise<PreferenceModelList> {
+  return adminGet<PreferenceModelList>(token, PREFERENCE_MODELS_PATH);
+}
+
+export function getPreferenceModelDetail(
+  token: string,
+  version: string,
+): Promise<PreferenceModelDetail> {
+  return adminGet<PreferenceModelDetail>(token, versionPath(PREFERENCE_MODELS_PATH, version));
+}
+
+export function getPreferenceModelFile(
+  token: string,
+  version: string,
+  name: string,
+): Promise<ModelReportFile> {
+  return adminGet<ModelReportFile>(token, reportFilePath(PREFERENCE_MODELS_PATH, version, name));
+}
+
+// Returns the full list after the switch (mode becomes "model" when it was "popularity").
+export function activatePreferenceModel(
+  token: string,
+  version: string,
+): Promise<PreferenceModelList> {
+  return activateModel<PreferenceModelList>(token, PREFERENCE_MODELS_PATH, version);
 }
 
 export function getDailyEventCounts(

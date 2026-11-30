@@ -10,10 +10,17 @@ uploaded photo and classifies the **face shape** with measurements.
 - Validates the image (format, exactly one face) and handles "no face" errors.
 - Stores the uploaded image in **S3 (MinIO locally)** — private bucket, presigned URL,
   with a lifecycle/delete policy.
-- Admin read-only routes (header `X-Internal-Key`, via api-gateway): `GET /admin/model-info`
-  (served classifier + model card metrics) and `GET /admin/analytics/face-shapes?from=&to=`
-  (analyses per face shape, `Asia/Ho_Chi_Minh` days). Contract:
-  [`infra/contracts/face-processing-service.md`](../infra/contracts/face-processing-service.md).
+- Admin routes (header `X-Internal-Key`, via api-gateway): `GET /admin/model-info`
+  (served classifier + model card metrics), `GET /admin/analytics/face-shapes?from=&to=`
+  (analyses per face shape, `Asia/Ho_Chi_Minh` days), and the model versions:
+  `GET /admin/models`, `GET /admin/models/{version}`, `GET /admin/models/{version}/files/{name}`
+  (report PNG as base64) and `PUT /admin/models/active` (switch the live model, no restart).
+  Contract: [`infra/contracts/face-processing-service.md`](../infra/contracts/face-processing-service.md).
+- Model versions live in `models/face_shape/<version>/` (`model.joblib`, `model_card.json`,
+  `report/`). Which one is served: `FACE_SHAPE_CLASSIFIER=rule` wins → the version chosen on the
+  admin page "Model AI" (table `model_settings`, kept across restarts) → `FACE_SHAPE_MODEL_VERSION`
+  in `.env` (the default until a version is chosen on the page). A stored version that fails to
+  load falls back to the env one with a WARNING. `xgboost` is installed for the XGBoost model (v5).
 
 ## Structure (router → service → repository → db, with DI / SOLID)
 ```

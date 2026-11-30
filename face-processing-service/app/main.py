@@ -10,13 +10,15 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.config import get_settings
 from app.core.request_id import RequestIdMiddleware, configure_logging
 from app.repositories.image_storage_repository import get_image_storage_repository
+from app.repositories.model_settings_repository import read_active_model_version
 from app.routers.admin import router as admin_router
 from app.routers.face import router as face_router
 from app.routers.internal import router as internal_router
 from app.schemas.common import ApiError, ApiErrorDetail
-from app.services.face_classifier import get_face_shape_classifier
+from app.services.face_classifier import initialize_classifier
 
 logger = logging.getLogger(__name__)
 
@@ -125,8 +127,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 @app.on_event("startup")
 async def on_startup() -> None:
-    """Load the face-shape classifier (a bad/missing model raises `ModelLoadError` here, so
-    the service fails at boot) and ensure the private `face-images` bucket exists."""
-    get_face_shape_classifier()
+    """Load the face-shape classifier — the version chosen on the admin page (`model_settings`)
+    when it loads, else `FACE_SHAPE_MODEL_VERSION`; a bad/missing env model raises
+    `ModelLoadError` here, so the service fails at boot — and ensure the private
+    `face-images` bucket exists."""
+    await initialize_classifier(get_settings(), read_active_model_version)
     image_storage = get_image_storage_repository()
     await run_in_threadpool(image_storage.ensure_bucket)

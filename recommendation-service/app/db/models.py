@@ -8,6 +8,9 @@ user/product data (database-per-service).
 
 `RecommendationImpression` logs each `GET /recommendations/for-you` answer (which products,
 their scores, the weights and model used) for later offline evaluation.
+
+`ModelSetting` is a small key/value table; `active_model_version` holds the preference model
+chosen on the admin "Model AI" page (wins over `PREFERENCE_MODEL_VERSION` at startup).
 """
 import enum
 import uuid
@@ -21,6 +24,7 @@ from sqlalchemy import (
     Identity,
     Index,
     String,
+    Text,
     func,
     text,
 )
@@ -94,3 +98,16 @@ class RecommendationImpression(Base):
     face_analysis_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), nullable=True
     )
+
+
+class ModelSetting(Base):
+    __tablename__ = "model_settings"
+
+    # One row per setting; today only `active_model_version` (the admin-chosen preference model).
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    # Admin `userId` of the last change (from `X-User-Id`); plain UUID, no cross-DB FK.
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)

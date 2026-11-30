@@ -3,13 +3,19 @@ overridden to a real `AdminService` over fakes, so these exercise the `X-Interna
 gate, the envelope + `from`/`to` aliases and the 400 mapping without Postgres or
 product-service. `INTERNAL_API_KEY` comes from `conftest.py`.
 """
+import json
 import os
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core import model_registry
 from app.core.config import Settings
+from app.core.model_registry import get_preference_model
 from app.db.models import BehaviorEventType
 from app.main import app
 from app.services.admin_service import AdminService, get_admin_service
@@ -185,3 +191,109 @@ def test_invalid_range_is_bad_request_with_vietnamese_message_ac11(
     assert body["message"] == message
     assert body["error"]["code"] == "BAD_REQUEST"
     assert repository.calls == []
+
+
+# --- Model versions of the "Model AI" page (plan 2026-11-30 admin AI model versions) -------
+# The service gets a fake `model_settings` scope — no test may reach the real database.
+
+_COMMITTED_VERSION = "v1-sim-20261110-xgbrank"
+_ADMIN = "33333333-3333-3333-3333-333333333333"
+
+
+class _FakeSettingsScope:
+    def __init__(self):
+        self.rows: dict[str, SimpleNamespace] = {}
+        self.upserts: list[tuple] = []
+
+    @asynccontextmanager
+    async def __call__(self):
+        yield self
+
+    async def get(self, key):
+        return self.rows.get(key)
+
+    async def upsert(self, key, value, updated_by):
+        self.upserts.append((key, value, updated_by))
+        self.rows[key] = SimpleNamespace(
+            value=value, updated_at=datetime(2026, 11, 30, tzinfo=UTC), updated_by=updated_by
+        )
+
+
+@pytest.fixture
+def settings_scope(monkeypatch: pytest.MonkeyPatch):
+    # Popularity mode to start with; the live model is restored after each test.
+    monkeypatch.setattr(model_registry, "_preference_model", None)
+    monkeypatch.setattr(model_registry, "_loaded_version", None)
+    scope = _FakeSettingsScope()
+    service = AdminService(
+        _FakeInteractionRepository(), _FakeProductClient(), _SETTINGS, None, settings_scope=scope
+    )
+    app.dependency_overrides[get_admin_service] = lambda: service
+    yield scope
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    ("path", "message"),
+    [
+        (f"/admin/models/{_COMMITTED_VERSION}/files/..model_card.png", "Tên tệp không hợp lệ"),
+        ("/admin/models/v1-..-x/files/metrics_bar.png", "Tên phiên bản không hợp lệ"),
+    ],
+    ids=["name", "version"],
+)
+def test_report_file_with_dot_dot_is_bad_request_AC22(settings_scope, path, message) -> None:
+    response = client.get(path, headers=_KEY)
+
+    assert response.status_code == 400
+    body = response.json()
+    assert body["message"] == message
+    assert body["error"]["code"] == "BAD_REQUEST"
+
+
+def test_activate_in_popularity_mode_switches_to_the_model_and_persists_AC12_AC29(
+    settings_scope,
+) -> None:
+    response = client.put(
+        "/admin/models/active",
+        json={"version": _COMMITTED_VERSION},
+        headers={**_KEY, "X-User-Id": _ADMIN},
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert (data["mode"], data["activeVersion"], data["updatedBy"]) == (
+        "model",
+        _COMMITTED_VERSION,
+        _ADMIN,
+    )
+    assert [(item["version"], item["isActive"]) for item in data["items"]] == [
+        (_COMMITTED_VERSION, True)
+    ]
+    assert settings_scope.upserts == [("active_model_version", _COMMITTED_VERSION, UUID(_ADMIN))]
+    assert get_preference_model()[1]["version"] == _COMMITTED_VERSION
+
+
+def test_activate_of_a_broken_version_is_bad_request_and_keeps_the_live_model_AC17(
+    settings_scope, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)
+    folder = tmp_path / "v2-sim-20261120-xgbrank"
+    folder.mkdir()
+    (folder / "model.json").write_text("{}", encoding="utf-8")
+    (folder / "model_card.json").write_text(
+        json.dumps({"version": folder.name, "feature_schema_version": "rec-v0"}), encoding="utf-8"
+    )
+
+    response = client.put(
+        "/admin/models/active",
+        json={"version": folder.name},
+        headers={**_KEY, "X-User-Id": _ADMIN},
+    )
+
+    assert response.status_code == 400
+    body = response.json()
+    assert body["message"].startswith("Không thể nạp phiên bản này: ")
+    assert "/" not in body["message"]  # short reason only, never the model path
+    assert body["error"]["code"] == "BAD_REQUEST"
+    assert get_preference_model() is None
+    assert settings_scope.upserts == []

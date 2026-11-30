@@ -12,13 +12,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.config import get_settings
-from app.core.model_registry import load_preference_model
+from app.core.config import Settings, get_settings
+from app.core.model_registry import ModelLoadError, load_preference_model
 from app.core.request_id import RequestIdMiddleware, configure_logging
 from app.db.session import get_engine
 from app.repositories.behavior_event_consumer import BehaviorEventConsumer
 from app.repositories.catalog_cache import get_catalog_cache
 from app.repositories.interaction_repository import interaction_repository_scope
+from app.repositories.model_settings_repository import (
+    ACTIVE_MODEL_VERSION_KEY,
+    model_settings_repository_scope,
+)
 from app.repositories.product_event_consumer import ProductEventConsumer
 from app.routers.admin import router as admin_router
 from app.routers.internal import router as internal_router
@@ -46,6 +50,50 @@ _ERROR_CODE_BY_STATUS: dict[int, str] = {
 # RECONNECT_DELAY_MS in product-event-publisher.repository.ts).
 _INITIAL_CONNECT_ATTEMPTS = 5
 _RECONNECT_DELAY_SECONDS = 3
+# Bound on the startup read of the admin-chosen model version, so an unreachable database
+# (CI, a `with TestClient(app)` test) falls back to the env version instead of hanging.
+_ACTIVE_VERSION_READ_TIMEOUT_SECONDS = 5.0
+
+
+async def _get_active_version_row() -> str | None:
+    async with model_settings_repository_scope() as repository:
+        row = await repository.get(ACTIVE_MODEL_VERSION_KEY)
+    return row.value if row is not None else None
+
+
+async def _read_active_version() -> str | None:
+    """The `active_model_version` row chosen on the admin page, or None when there is none or
+    the database cannot be read in time (logged as a WARNING). `CancelledError` is not caught
+    (BaseException)."""
+    try:
+        return await asyncio.wait_for(
+            _get_active_version_row(), _ACTIVE_VERSION_READ_TIMEOUT_SECONDS
+        )
+    except Exception as exc:
+        logger.warning(
+            "Cannot read the admin-chosen preference model (%s) — using PREFERENCE_MODEL_VERSION",
+            type(exc).__name__,
+        )
+        return None
+
+
+async def _load_startup_preference_model(settings: Settings) -> None:
+    """Resolution order: admin-chosen DB row (if loadable) → `PREFERENCE_MODEL_VERSION` →
+    (both empty) legacy popularity mode. A DB version that fails to load logs a WARNING and
+    falls back; a failing env version still raises, so the app never starts with a wrong model."""
+    db_version = await _read_active_version()
+    if db_version:
+        try:
+            load_preference_model(db_version)
+            return
+        except ModelLoadError as exc:
+            logger.warning(
+                "Admin-chosen preference model %r cannot be loaded (%s) — using "
+                "PREFERENCE_MODEL_VERSION",
+                db_version,
+                exc,
+            )
+    load_preference_model(settings.PREFERENCE_MODEL_VERSION)
 
 
 async def _start_consumer_with_retry(
@@ -82,9 +130,9 @@ async def _start_consumer_with_retry(
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
-    # Before the consumer starts: a missing model or a feature-schema mismatch raises here,
-    # so the app never starts serving with a wrong model.
-    load_preference_model(settings.PREFERENCE_MODEL_VERSION)
+    # Before the consumer starts: a missing env model or a feature-schema mismatch raises
+    # here, so the app never starts serving with a wrong model.
+    await _load_startup_preference_model(settings)
     consumers: list[BehaviorEventConsumer | ProductEventConsumer] = []
     behavior_consumer: BehaviorEventConsumer | None = None
     if settings.BEHAVIOR_CONSUMER_ENABLED:
@@ -112,8 +160,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await task
     for consumer in consumers:
         await consumer.stop()
-    # Dispose / close only if something actually created the engine / Redis client, so a
-    # flag-off `with TestClient(app)` never needs a database or Redis.
+    # Dispose / close only if something actually created the engine / Redis client. The
+    # startup model read always creates the engine, but a missing database only logs a
+    # WARNING there, so a flag-off `with TestClient(app)` still needs no database or Redis.
     if get_engine.cache_info().currsize:
         await get_engine().dispose()
     if get_catalog_cache.cache_info().currsize:
