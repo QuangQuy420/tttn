@@ -81,10 +81,15 @@ Before the demo:
    # Loaded preference model v1-sim-20261110-xgbrank
    ```
 
-   The same versions and their metrics are shown at http://localhost:3000/admin/ai-models.
-4. Open the web at `http://localhost:3000`, not at an IP address: the browser only allows the
+   The versions are the ones last chosen on http://localhost:3000/admin/ai-models, or the `.env`
+   versions above when nothing was chosen there yet. That page lists every version of both models
+   with the active one marked "Đang dùng".
+4. Pick the versions to show on `/admin/ai-models` ("Dùng phiên bản này"), and open each
+   version's detail page ("Xem chi tiết") once to check the report images load. A version without
+   a report shows "Chưa có báo cáo".
+5. Open the web at `http://localhost:3000`, not at an IP address: the browser only allows the
    camera on `localhost` or HTTPS.
-5. The machine needs **internet** for the try-on: the browser loads the MediaPipe WASM + model
+6. The machine needs **internet** for the try-on: the browser loads the MediaPipe WASM + model
    from a CDN.
 
 Things worth knowing during the demo:
@@ -98,6 +103,12 @@ Things worth knowing during the demo:
 - **Rate limits.** Login / register allow 5 requests per minute and face analysis 10 per minute,
   per user or IP. If a 429 appears, wait one minute or run `docker compose restart api-gateway`.
 - **Saga logs.** Every step of an order is listed at `/admin/saga-logs`.
+- **Model versions.** On `/admin/ai-models`, "Dùng phiên bản này" switches the served model at
+  once, without a restart; the next face analysis and the next "Dành cho bạn" use it (the new
+  version name is stored with them). The detail page of a version shows its training data,
+  metrics, the comparison with the other methods of the same run, and the report figures
+  (confusion matrices, calibration plots, α / β study). Switching the face model also changes the
+  face-shape probabilities that the FaceFit score of the recommendations uses.
 - **RabbitMQ failure demo.** `docker compose stop rabbitmq` → check out (the order stays
   "Chờ xác nhận") → `docker compose start rabbitmq` → the order is confirmed after about 20–30 s.
 - **Automated run.** `cd ../e2e && npm run test:all` runs the whole flow in a browser in about
@@ -105,23 +116,40 @@ Things worth knowing during the demo:
 
 ## AI models
 
-The stack serves two models. Both are plain files inside the service image; nothing is trained
-at startup.
+The stack serves two models. Every version is a plain folder inside the service image; nothing
+is trained at startup. The admin page `/admin/ai-models` lists the versions and switches the
+served one at runtime.
 
 | | AI 1 — face shape | AI 2 — preference ranker |
 |---|---|---|
 | Service | `face-processing-service` | `recommendation-service` |
-| Model | calibrated SVM (RBF), 20 geometric features | XGBoost ranker (`rank:ndcg`), 63 features |
+| Model | calibrated classifier on 20 geometric features: SVM (RBF) for v1–v4, XGBoost for v5 | XGBoost ranker (`rank:ndcg`), 63 features |
+| Versions | 5: `v1-full-real-20260930-svm`, `v2-full-real-20261005-svm`, `v3-curated-real-20261018-svm`, `v4-curated-real-synth-20261018-svm`, `v5-full-real-synth-20261019-xgb` | 1: `v1-sim-20261110-xgbrank` |
 | Model files | `face-processing-service/models/face_shape/<version>/` | `recommendation-service/models/preference/<version>/` |
-| Served version (in the service `.env`) | `FACE_SHAPE_MODEL_VERSION=v2-full-real-20261005-svm` | `PREFERENCE_MODEL_VERSION=v1-sim-20261110-xgbrank` |
+| Default version (in the service `.env`) | `FACE_SHAPE_MODEL_VERSION=v2-full-real-20261005-svm` | `PREFERENCE_MODEL_VERSION=v1-sim-20261110-xgbrank` |
 | Training code | `ml/face-shape/` | `ml/recommendation/` |
-| Training data | 4,923 real face images (Kaggle + Roboflow; 3,521 train / 701 val / 701 test), git-ignored | simulated behavior (2,000 users, 90 days), git-ignored |
-| Reports | `ml/face-shape/reports/runs/<run>/` | `ml/recommendation/reports/` |
+| Training data | v1 / v2: 4,923 real face images (Kaggle + Roboflow; 3,521 train / 701 val / 701 test); v3–v5: curated and / or synthetic sets (see each version's detail page). Git-ignored | simulated behavior (2,000 users, 90 days), git-ignored |
+| Reports | `<version>/report/` (shown on the detail page); source `ml/face-shape/reports/runs/<run>/` | `<version>/report/` (shown on the detail page); source `ml/recommendation/reports/` |
 
-Each version folder holds the model file and a `model_card.json` (metrics, parameters, library
-versions). A service does not start when the version in its `.env` has no folder or when the
-model's feature schema does not match the code. `FACE_SHAPE_CLASSIFIER=rule` switches AI 1 to
-the old threshold rules; an empty `PREFERENCE_MODEL_VERSION` makes AI 2 fall back to popularity.
+Each version folder holds the model file, a `model_card.json` (metrics, parameters, library
+versions) and a `report/` folder (metrics JSON + PNG figures copied at export time; may be
+missing, then the detail page shows "Chưa có báo cáo").
+
+**Which version is served.** At startup each service uses, in this order:
+
+1. AI 1 only: `FACE_SHAPE_CLASSIFIER=rule` → the old threshold rules; the page shows this mode and
+   hides the "Dùng phiên bản này" buttons.
+2. The version last chosen on `/admin/ai-models`, saved in the service's own database (table
+   `model_settings`). If it cannot be loaded, the service logs a warning and goes on with step 3.
+3. The version in the service `.env` (`FACE_SHAPE_MODEL_VERSION` / `PREFERENCE_MODEL_VERSION`).
+   A service does not start when this version has no folder or when the model's feature schema
+   does not match the code.
+4. AI 2 only: no saved choice and an empty `PREFERENCE_MODEL_VERSION` → popularity mode. The
+   page shows this mode; choosing a version there turns the ranker on.
+
+Switching on the page needs the `order:manage` permission, takes effect at once (no restart) and
+survives a restart. A version that fails to load is refused with a Vietnamese error and the
+served version stays the same.
 
 The full pipelines (download, dedup, landmarks, simulator, …) are described in
 [`../ml/README.md`](../ml/README.md) and [`../ml/recommendation/README.md`](../ml/recommendation/README.md).
@@ -130,11 +158,14 @@ The commands below are the short path: train again on the data that is already p
 ### Run the trained models again (no retraining)
 
 Nothing to do: `docker compose up -d --wait` loads both. To show the saved evaluation without
-training, open the committed reports:
+training, open a version's detail page on `/admin/ai-models` ("Xem chi tiết"), or the committed
+reports:
 
-- AI 1: `ml/face-shape/reports/runs/v2-full-real-20261005/summary.md` (+ confusion / calibration PNGs)
-- AI 2: `ml/recommendation/reports/preference_results.md` (+ `figures/`), hybrid α / β study in
-  `ml/recommendation/reports/hybrid/SUMMARY.md`
+- AI 1: `face-processing-service/models/face_shape/<version>/report/` (copied from
+  `ml/face-shape/reports/runs/<run>/`: `summary.md`, confusion / calibration PNGs)
+- AI 2: `recommendation-service/models/preference/<version>/report/` (copied from
+  `ml/recommendation/reports/`: `preference_results.md`, `figures/`, and the hybrid α / β study
+  `hybrid/SUMMARY.md`)
 
 ### Retrain AI 1 (face shape)
 
@@ -151,11 +182,16 @@ make export RUN_NAME=v6-full-real-20261208            # -> face-processing-servi
 
 - `train` tunes SVM / Random Forest / XGBoost with grouped cross-validation on train + val, then
   calibrates them. `evaluate` scores the test split once. `export` copies the best model (highest
-  CV macro-F1) and writes its model card.
+  CV macro-F1), writes its model card (with `trained_at`, the training time of the run) and
+  copies the run's report (metrics, confusion / calibration PNGs, `summary.md`) into
+  `<version>/report/`.
 - Use a **new** `RUN_NAME` (`v<N>-<data>-<YYYYMMDD>`) each time: reports go to
   `reports/runs/<RUN_NAME>/`, and `export` refuses a version that already exists. Re-using
   `v2-full-real-20261005` would overwrite the reports of the served model.
-- Results to show: `reports/runs/<RUN_NAME>/summary.md`.
+- Results to show: the version's detail page on `/admin/ai-models`, or
+  `reports/runs/<RUN_NAME>/summary.md`.
+- An exported version without a `report/` folder gets one with
+  `make export-report RUN_NAME=<run> VERSION=<version>` (the model files are not touched).
 
 ### Retrain AI 2 (preference ranker)
 
@@ -172,29 +208,35 @@ make export RUN_NAME=v2-sim-20261208    # -> recommendation-service/models/prefe
 
 - Every step is seeded, so the same data and `TRAIN_SEED` give the same numbers as the committed
   report (within 0.001). `make evaluate` rewrites the files in `reports/`.
-- `export` refuses a version that already exists — pick a new `RUN_NAME`.
+- `export` refuses a version that already exists — pick a new `RUN_NAME`. It also copies
+  `preference_results.{json,md}` and the `figures/` PNGs into `<version>/report/`.
+- The hybrid α / β study runs against the exported folder (`make experiment-hybrid`, see
+  `ml/recommendation/README.md`); afterwards `make export-report VERSION=<version>` adds its
+  figures and summary to `<version>/report/`.
 - Skip `make all` if `data/sim/dataset/` is already there and you only want to train again.
 
 ### Serve a newly exported model
 
-The model folder is copied into the image at build time, so a new version needs a rebuild.
+The model folder is copied into the image at build time, so a new version needs one rebuild to
+appear in the list. Choosing it after that needs no restart.
 
-1. Set the new version in the service `.env` (the folder name printed by `make export`):
-   - `face-processing-service/.env` → `FACE_SHAPE_MODEL_VERSION=v6-full-real-20261208-svm`
-   - `recommendation-service/.env` → `PREFERENCE_MODEL_VERSION=v2-sim-20261208-xgbrank`
-2. Rebuild and restart only that service:
+1. Rebuild and restart only that service:
 
    ```bash
    cd infra
    docker compose up -d --build --wait face-processing-service
    docker compose up -d --build --wait recommendation-service
-   docker compose logs face-processing-service recommendation-service | grep "Loaded"
    ```
 
-3. Check `/admin/ai-models` shows the new version.
+2. Open `/admin/ai-models`: the new version (the folder name printed by `make export`) is in the
+   versions table. Click "Dùng phiên bản này" and confirm. The choice is saved and kept after a
+   restart.
+3. Optional: also make it the default for a fresh database by setting it in the service `.env`
+   (`FACE_SHAPE_MODEL_VERSION=v6-full-real-20261208-svm` /
+   `PREFERENCE_MODEL_VERSION=v2-sim-20261208-xgbrank`). A version chosen on the page wins over
+   `.env`.
 
-To go back, put the old version in `.env` and run the same `up -d --build` command. The old
-model folders stay in place.
+To go back, choose the old version on the same page. The old model folders stay in place.
 
 ## Hot-reload (watch mode)
 

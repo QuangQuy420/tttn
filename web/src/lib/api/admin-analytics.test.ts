@@ -1,10 +1,18 @@
 import { ApiError } from "./client";
 import {
+  activateFaceShapeModel,
+  activatePreferenceModel,
   getDailyEventCounts,
   getFaceShapeDistribution,
+  getFaceShapeModelDetail,
+  getFaceShapeModelFile,
   getFaceShapeModelInfo,
+  getFaceShapeModels,
   getFunnel,
+  getPreferenceModelDetail,
+  getPreferenceModelFile,
   getPreferenceModelInfo,
+  getPreferenceModels,
   getTopProducts,
 } from "./admin-analytics";
 
@@ -103,6 +111,65 @@ describe("admin-analytics api client", () => {
     const mockFetch = mockOk({ steps: [] });
     await getFunnel("t");
     expect(mockFetch.mock.calls[0][0]).toBe(`${BASE_URL}/admin/analytics/funnel`);
+  });
+
+  const VERSION = "v2-full-real-20261005-svm";
+
+  it.each([
+    ["getFaceShapeModels", () => getFaceShapeModels("token-123"), "/admin/ai/face-shape-models"],
+    [
+      "getFaceShapeModelDetail",
+      () => getFaceShapeModelDetail("token-123", VERSION),
+      `/admin/ai/face-shape-models/${VERSION}`,
+    ],
+    [
+      "getFaceShapeModelFile",
+      () => getFaceShapeModelFile("token-123", VERSION, "confusion_svm.png"),
+      `/admin/ai/face-shape-models/${VERSION}/files/confusion_svm.png`,
+    ],
+    ["getPreferenceModels", () => getPreferenceModels("token-123"), "/admin/ai/preference-models"],
+    [
+      "getPreferenceModelDetail",
+      () => getPreferenceModelDetail("token-123", VERSION),
+      `/admin/ai/preference-models/${VERSION}`,
+    ],
+    [
+      "getPreferenceModelFile",
+      () => getPreferenceModelFile("token-123", VERSION, "metrics_bar.png"),
+      `/admin/ai/preference-models/${VERSION}/files/metrics_bar.png`,
+    ],
+  ] as const)("%s GETs %s with the bearer token (AC1, AC2, AC5, AC8, AC9, AC10)", async (_name, call, path) => {
+    const data = { ok: true };
+    const mockFetch = mockOk(data);
+
+    await expect(call()).resolves.toEqual(data);
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${BASE_URL}${path}`,
+      expect.objectContaining({
+        method: "GET",
+        headers: expect.objectContaining({ Authorization: "Bearer token-123" }),
+      }),
+    );
+  });
+
+  it.each([
+    ["activateFaceShapeModel", activateFaceShapeModel, "/admin/ai/face-shape-models/active"],
+    ["activatePreferenceModel", activatePreferenceModel, "/admin/ai/preference-models/active"],
+  ] as const)("%s PUTs { version } to %s with the bearer token (AC12)", async (_name, fn, path) => {
+    const list = { mode: "model", activeVersion: VERSION, items: [] };
+    const mockFetch = mockOk(list);
+
+    await expect(fn("token-123", VERSION)).resolves.toEqual(list);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${BASE_URL}${path}`);
+    expect(init).toEqual(
+      expect.objectContaining({
+        method: "PUT",
+        headers: expect.objectContaining({ Authorization: "Bearer token-123" }),
+      }),
+    );
+    expect(JSON.parse(init.body as string)).toEqual({ version: VERSION });
   });
 
   it("throws ApiError with the gateway's Vietnamese message on 400 (AC11)", async () => {

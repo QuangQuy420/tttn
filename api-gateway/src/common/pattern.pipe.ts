@@ -22,3 +22,12 @@ export const SlugPipe = new PatternPipe(/^[a-z0-9]+(?:-[a-z0-9]+)*$/i);
 
 /** ISO date `YYYY-MM-DD` (saga-log day). */
 export const IsoDatePipe = new PatternPipe(/^\d{4}-\d{2}-\d{2}$/);
+
+/** AI model version folder name, e.g. `v2-full-real-20261005-svm` (same rule as both Python services). */
+export const MODEL_VERSION_PATTERN = /^v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** AI model version (`:version` of `/api/admin/ai/*-models/:version`). */
+export const ModelVersionPipe = new PatternPipe(MODEL_VERSION_PATTERN);
+
+/** AI model report image file name, PNG only (e.g. `confusion_svm.png`). */
+export const ModelReportFilePipe = new PatternPipe(/^[a-z0-9_]+\.png$/);

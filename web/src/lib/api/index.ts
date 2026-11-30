@@ -101,11 +101,19 @@ export {
 } from "./admin-saga-logs";
 
 export {
+  activateFaceShapeModel,
+  activatePreferenceModel,
   getDailyEventCounts,
   getFaceShapeDistribution,
+  getFaceShapeModelDetail,
+  getFaceShapeModelFile,
   getFaceShapeModelInfo,
+  getFaceShapeModels,
   getFunnel,
+  getPreferenceModelDetail,
+  getPreferenceModelFile,
   getPreferenceModelInfo,
+  getPreferenceModels,
   getTopProducts,
 } from "./admin-analytics";
 

@@ -1,16 +1,20 @@
 """Step `make export`: copy the best PreferenceScore model into the service (plan 10, T6, roadmap C1).
 
 Best = `best` of `val_results.json` (highest val NDCG@10 among LR / RF / XGBoost binary / XGBoost
-ranker; baselines, ALS and ablations are never exported). Writes exactly two files to
+ranker; baselines, ALS and ablations are never exported). Writes two files to
 `<export-dir>/<version>/` (default `recommendation-service/models/preference/`):
 `model.json` (XGBoost native, `get_booster().save_model`; serving loads `xgboost.Booster(model_file=...)`)
 or `model.joblib` (sklearn estimator / pipeline, `compress=3`), and `model_card.json` (calibration
-params, metrics, data summary, library versions). Version = `<run-name>-<algo>` with `--run-name`
-= `v<N>-<data>-<YYYYMMDD>` (e.g. `v1-sim-20261110` -> `v1-sim-20261110-xgbrank`).
+params, metrics, data summary, library versions), plus the `make evaluate` report bundle in
+`<version>/report/` (`preference_results.{json,md}`, `figures/*.png` flattened; see
+`recsys.export_report`, which adds the hybrid files after `make experiment-hybrid`). Version =
+`<run-name>-<algo>` with `--run-name` = `v<N>-<data>-<YYYYMMDD>` (e.g. `v1-sim-20261110` ->
+`v1-sim-20261110-xgbrank`).
 
 Metrics come from `val_results.json` (`make train`) and `reports/preference_results.json`
 (`make evaluate`): the test set is not re-run. Refuses to overwrite an existing version; fails
-(and removes the version folder) when the model file is >= 5 MB.
+(and removes the version folder) when the model file is >= 5 MB or the report bundle breaks its
+guards (each file <= 1 MB, bundle <= 5 MB).
 """
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ import pyarrow.parquet as pq
 from app.ml import features
 from recsys.common import DATASET_META_JSON, REPO_ROOT, RUN_META_JSON, fail, read_json, write_json
 from recsys.evaluate import NAMES, RESULTS_STEM
+from recsys.export_report import REPORT_DIR, preference_files, write_bundle
 from recsys.train import MODEL_FILE, VAL_RESULTS_JSON
 
 PRIMARY_ALGOS = ("lr", "rf", "xgb", "xgbrank")
@@ -165,7 +170,14 @@ def main() -> None:
     if size_mb >= MAX_MODEL_MB:
         shutil.rmtree(target)
         fail(f"{model_file.name} is {size_mb:.2f} MB, limit {MAX_MODEL_MB:g} MB - shrink the grid (trees / depth)")
-    print(f"Exported {NAMES[algo]} as {model_version} ({size_mb:.2f} MB) to {target}.")
+    report_files = preference_files(args.reports_dir)
+    try:
+        write_bundle(report_files, target / REPORT_DIR)
+    except BaseException:
+        # A broken bundle guard (`fail` = SystemExit) also drops the new version folder.
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    print(f"Exported {NAMES[algo]} as {model_version} ({size_mb:.2f} MB, {len(report_files)} report files) to {target}.")
 
 
 if __name__ == "__main__":

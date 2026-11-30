@@ -14,6 +14,8 @@
 # data/datasets/full-real/ and the v1/v2 reports stay untouched.
 # Plan 2026-09-29-12 (AI 1): `make test-probabilities RUN_NAME=<run> [ALGO=svm]` writes reports/runs/<RUN_NAME>/
 # test_probabilities_<algo>.csv with the frozen model (read-only second test pass, no metric changes).
+# Plan 2026-11-30 (admin AI models): `make export` also copies the run's report into <version>/report/;
+# `make export-report RUN_NAME=<run> VERSION=<run>-<algo>` copies it into an already exported version folder.
 
 # Uses the local venv when it exists, so `make` works without activating it.
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python)
@@ -34,6 +36,8 @@ EXPORT_DIR ?=
 CV_FOLDS ?=
 # Calibrated model of `make test-probabilities` (svm, rf or xgb).
 ALGO ?= svm
+# Exported model id <RUN_NAME>-<algo> of `make export-report`.
+VERSION ?=
 
 # Same model as face-processing-service/Dockerfile (train/serve parity) - keep both in sync.
 MODEL_URL := https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
@@ -52,9 +56,10 @@ CV_ARG = $(if $(CV_FOLDS),--cv-folds $(CV_FOLDS))
 NEED_REPORTS = $(if $(REPORTS),,$(error Set RUN_NAME=v<N>-<data>-<YYYYMMDD> (reports go to reports/runs/<RUN_NAME>/) or REPORTS=<dir>))
 NEED_RUN_NAME = $(if $(RUN_NAME),,$(error Set RUN_NAME=v<N>-<data>-<YYYYMMDD> - the model is exported as <RUN_NAME>-<algo>))
 NEED_MODELS = $(if $(MODELS),,$(error Set RUN_NAME=v<N>-<data>-<YYYYMMDD> (models go to data/runs/<RUN_NAME>/models/) or MODELS=<dir>))
+NEED_VERSION = $(if $(VERSION),,$(error Set VERSION=<RUN_NAME>-<algo> - the exported version folder to copy the report into))
 
 .PHONY: model download manifest review dedup identity landmarks features split card all sample \
-	train calibrate evaluate test-probabilities ablation export curated curated-synth curated-data curated-train curated-compare
+	train calibrate evaluate test-probabilities ablation export export-report curated curated-synth curated-data curated-train curated-compare
 
 model:
 	@mkdir -p .cache
@@ -119,6 +124,10 @@ ablation:
 
 export:
 	$(NEED_REPORTS)$(NEED_RUN_NAME)$(NEED_MODELS)$(RUN).training.export $(TRAIN_ARGS) --models-dir $(MODELS) --run-name $(RUN_NAME) $(if $(EXPORT_DIR),--export-dir $(EXPORT_DIR))
+
+# Report of a version exported before `make export` copied it (v1, v2); model.joblib / model_card.json untouched.
+export-report:
+	$(NEED_REPORTS)$(NEED_RUN_NAME)$(NEED_VERSION)$(RUN).training.export_report --config $(CONFIG) --out-dir $(REPORTS) --run-name $(RUN_NAME) --version $(VERSION) $(if $(EXPORT_DIR),--export-dir $(EXPORT_DIR))
 
 # Plan 2026-10-18: curated dataset (data/inputs/curated) -> runs v3 (curated real), v4 (curated real + synthetic)
 # and v5 (every old-train real image + synthetic). Synthetic features live in data/datasets/synth; each run trains

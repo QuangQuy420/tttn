@@ -1,0 +1,14 @@
+XGBoost (test)
+
+              precision    recall  f1-score   support
+
+        OVAL      0.336     0.274     0.302       135
+       ROUND      0.530     0.640     0.580       136
+      SQUARE      0.828     0.696     0.756       138
+       HEART      0.390     0.326     0.355       141
+     DIAMOND      0.043     0.158     0.067        19
+      OBLONG      0.756     0.705     0.729       132
+
+    accuracy                          0.516       701
+   macro avg      0.481     0.466     0.465       701
+weighted avg      0.553     0.516     0.530       701

@@ -96,3 +96,59 @@ def test_evaluate_requires_models_dir(
         evaluate.main()
     assert exc.value.code == 2
     assert "--models-dir" in capsys.readouterr().err
+
+
+# --- Plan 2026-11-30 (admin AI model versions): export guard, trained_at, report bundle ---
+
+VERSION = "v6-full-real-20261101-svm"
+
+
+def _export_run(monkeypatch: pytest.MonkeyPatch, run: SimpleNamespace) -> Path:
+    _export(monkeypatch, run, "--out-dir", str(run.reports), "--run-name", "v6-full-real-20261101")
+    return run.export_dir / VERSION
+
+
+def test_export_refuses_an_existing_version_folder_ac27(run: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    target = _export_run(monkeypatch, run)
+    card_before = (target / "model_card.json").read_text(encoding="utf-8")
+    model_before = (target / "model.joblib").read_bytes()
+
+    with pytest.raises(SystemExit) as exc:
+        _export_run(monkeypatch, run)
+
+    assert exc.value.code == 1
+    assert (target / "model_card.json").read_text(encoding="utf-8") == card_before
+    assert (target / "model.joblib").read_bytes() == model_before
+
+
+def test_export_writes_trained_at_from_the_run_tuning_ac26(run: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    tuning = {"created_at": "2026-11-01T08:00:00+00:00", "cv_folds": 5, "algos": {"svm": {"best_params": {}, "cv_macro_f1": 0.5}}}
+    monkeypatch.setattr(export, "load_tuning", lambda out_dir: tuning)
+
+    card = json.loads((_export_run(monkeypatch, run) / "model_card.json").read_text(encoding="utf-8"))
+
+    assert card["trained_at"] == "2026-11-01T08:00:00+00:00"
+    assert card["created_at"] != card["trained_at"]  # created_at stays the export time
+
+
+def test_export_copies_the_report_bundle_into_the_version_folder_ac24(run: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    (run.reports / "confusion_svm.png").write_bytes(b"\x89PNG fake")
+    (run.reports / "summary.md").write_text("# summary", encoding="utf-8")
+    (run.reports / "tuning.json").write_text("{}", encoding="utf-8")  # not part of the bundle
+
+    report = _export_run(monkeypatch, run) / "report"
+
+    assert sorted(p.name for p in report.iterdir()) == ["confusion_svm.png", "metrics_svm.json", "summary.md"]
+    assert (report / "confusion_svm.png").read_bytes() == b"\x89PNG fake"
+
+
+def test_export_with_an_oversized_report_file_fails_and_removes_the_version_ac24(
+    run: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (run.reports / "confusion_svm.png").write_bytes(b"\0" * (1024**2 + 1))
+
+    with pytest.raises(SystemExit) as exc:
+        _export_run(monkeypatch, run)
+
+    assert exc.value.code == 1
+    assert not (run.export_dir / VERSION).exists()

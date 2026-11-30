@@ -234,3 +234,31 @@ export function formatCartUnavailableReasonVi(
   }
   return reason ? CART_UNAVAILABLE_REASON_LABELS_VI[reason] : "Không khả dụng";
 }
+
+// Vietnamese titles of the report PNGs shown on the admin model-version detail page (plan
+// 2026-11-30-admin-ai-model-versions, T24). Keys are the bundle file names without ".png":
+// face-shape runs (confusion / calibration per method) and the preference ranker (evaluation
+// figures + the hybrid α / β study, prefixed "hybrid_").
+export const MODEL_REPORT_IMAGE_TITLES_VI: Record<string, string> = {
+  confusion_svm: "Ma trận nhầm lẫn — SVM (RBF)",
+  confusion_rf: "Ma trận nhầm lẫn — Random Forest",
+  confusion_xgb: "Ma trận nhầm lẫn — XGBoost",
+  confusion_rule_v0: "Ma trận nhầm lẫn — Luật ngưỡng cũ (rule v0)",
+  confusion_rule_v1_fitted: "Ma trận nhầm lẫn — Luật ngưỡng v1 (ngưỡng học từ dữ liệu)",
+  confusion_rule_v1_literature: "Ma trận nhầm lẫn — Luật ngưỡng v1 (ngưỡng theo tài liệu)",
+  calibration_svm: "Biểu đồ hiệu chỉnh xác suất — SVM (RBF)",
+  calibration_rf: "Biểu đồ hiệu chỉnh xác suất — Random Forest",
+  calibration_xgb: "Biểu đồ hiệu chỉnh xác suất — XGBoost",
+  metrics_bar: "So sánh chỉ số giữa các mô hình gợi ý",
+  reliability: "Biểu đồ độ tin cậy của xác suất dự đoán",
+  feature_importance: "Độ quan trọng của các đặc trưng",
+  hybrid_ndcg_vs_alpha: "Nghiên cứu α/β — NDCG@10 theo hệ số α",
+  hybrid_ndcg_vs_alpha_by_gamma: "Nghiên cứu α/β — NDCG@10 theo hệ số α, chia theo nhóm γ",
+  hybrid_facefit_at_k: "Nghiên cứu α/β — Mức hợp dáng mặt trong top-K",
+  hybrid_true_vs_noisy: "Nghiên cứu α/β — Dáng mặt đúng so với dáng mặt dự đoán (có nhiễu)",
+};
+
+// Unknown files fall back to their raw name.
+export function formatModelReportImageVi(name: string): string {
+  return MODEL_REPORT_IMAGE_TITLES_VI[name.replace(/\.png$/, "")] ?? name;
+}

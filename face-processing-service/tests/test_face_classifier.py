@@ -15,7 +15,7 @@ from app.core.config import Settings
 from app.db.models import FaceShape
 from app.ml.face_features import FEATURE_NAMES
 from app.schemas.face import FaceMeasurements, FaceQuality
-from app.services import face_analysis_service
+from app.services import face_analysis_service, face_classifier
 from app.services.face_analysis_service import FaceAnalysisService
 from app.services.face_classifier import (
     ModelLoadError,
@@ -141,3 +141,126 @@ def test_analyze_and_store_runs_off_the_event_loop_and_persists_model_fields(mon
     assert response.modelVersion == "rule-v0"
     assert response.quality == FaceQuality(yaw=3.2, pitch=-1.0, roll=0.5)
     assert response.probabilities[FaceShape.OBLONG] == 1.0
+
+
+# --- Plan 2026-11-30 (admin AI model versions): runtime switch, startup resolution, XGBoost ---
+
+V1_VERSION = "v1-full-real-20260930-svm"
+V5_XGB_VERSION = "v5-full-real-synth-20261019-xgb"
+
+
+class _FakeModelSettingsRepository:
+    """In-memory `IModelSettingsRepository` — records every write, no database."""
+
+    def __init__(self) -> None:
+        self.writes: list[tuple[str, uuid.UUID]] = []
+
+    async def get_active_model_version(self):
+        return None
+
+    async def set_active_model_version(self, version: str, updated_by: uuid.UUID):
+        self.writes.append((version, updated_by))
+        return SimpleNamespace(value=version, updated_by=updated_by)
+
+
+@pytest.fixture
+def live_v2(monkeypatch):
+    """The live holder starts on the v2 model; restored after the test."""
+    monkeypatch.setattr(face_classifier, "_classifier", load_classifier(_settings()))
+    return face_classifier.get_face_shape_classifier()
+
+
+def _stub_analyze_face(monkeypatch) -> None:
+    def fake_analyze_face(data, classifier, max_yaw_deg, min_cheek_px):
+        return FaceAnalysisOutcome(
+            measurements=_LEGACY,
+            result=classifier.predict(_FEATURES, _LEGACY),
+            quality=FaceQuality(yaw=0.0, pitch=0.0, roll=0.0),
+        )
+
+    monkeypatch.setattr(face_analysis_service, "analyze_face", fake_analyze_face)
+
+
+def _analyze_with(classifier) -> dict:
+    repo = _RecordingRepo()
+    service = FaceAnalysisService(_FakeStorage(), repo, classifier, 25.0)
+    asyncio.run(service.analyze_and_store(uuid.uuid4(), b"img", "face.jpg", "image/jpeg"))
+    return repo.created
+
+
+def test_activate_swaps_the_classifier_of_the_next_analysis_and_persists_it_ac12_ac13_ac15(
+    monkeypatch, live_v2
+) -> None:
+    _stub_analyze_face(monkeypatch)
+    repo = _FakeModelSettingsRepository()
+    admin_id = uuid.uuid4()
+
+    activated = asyncio.run(face_classifier.activate(V1_VERSION, repo, admin_id))
+
+    assert activated.version == V1_VERSION
+    assert repo.writes == [(V1_VERSION, admin_id)]
+    # The next request's dependency returns the new model, and its analysis row records it.
+    created = _analyze_with(face_classifier.get_face_shape_classifier())
+    assert created["model_version"] == V1_VERSION
+    assert created["method"] == "ml"
+
+
+def test_request_that_captured_the_old_classifier_finishes_with_it(monkeypatch, live_v2) -> None:
+    _stub_analyze_face(monkeypatch)
+    captured = face_classifier.get_face_shape_classifier()  # captured by a running request
+
+    asyncio.run(face_classifier.activate(V1_VERSION, _FakeModelSettingsRepository(), uuid.uuid4()))
+
+    assert _analyze_with(captured)["model_version"] == MODEL_VERSION
+
+
+def test_activate_of_a_missing_version_raises_and_keeps_the_live_model_ac17(live_v2) -> None:
+    repo = _FakeModelSettingsRepository()
+
+    with pytest.raises(ModelLoadError):
+        asyncio.run(face_classifier.activate("v9-no-such-model-svm", repo, uuid.uuid4()))
+
+    assert face_classifier.get_face_shape_classifier() is live_v2
+    assert repo.writes == []
+
+
+def test_startup_uses_the_stored_version_when_it_loads_ac15(monkeypatch) -> None:
+    monkeypatch.setattr(face_classifier, "_classifier", None)
+
+    async def stored() -> str:
+        return V1_VERSION
+
+    classifier = asyncio.run(face_classifier.initialize_classifier(_settings(), stored))
+
+    assert classifier.version == V1_VERSION
+    assert face_classifier.get_face_shape_classifier() is classifier
+
+
+def test_startup_falls_back_to_env_when_the_stored_version_cannot_load_ac18(
+    monkeypatch, caplog
+) -> None:
+    monkeypatch.setattr(face_classifier, "_classifier", None)
+
+    async def stored() -> str:
+        return "v9-no-such-model-svm"
+
+    with caplog.at_level("WARNING", logger=face_classifier.__name__):
+        classifier = asyncio.run(face_classifier.initialize_classifier(_settings(), stored))
+
+    assert classifier.version == MODEL_VERSION
+    assert face_classifier.get_face_shape_classifier() is classifier
+    assert any(
+        r.levelname == "WARNING" and "v9-no-such-model-svm" in r.getMessage() for r in caplog.records
+    )
+
+
+def test_xgboost_model_with_integer_classes_loads_and_predicts_ac19() -> None:
+    classifier = load_classifier(_settings(FACE_SHAPE_MODEL_VERSION=V5_XGB_VERSION))
+
+    result = classifier.predict(_FEATURES, _LEGACY)
+
+    assert result.method == "ml"
+    assert result.model_version == V5_XGB_VERSION
+    assert set(result.probabilities) == set(FaceShape)
+    assert sum(result.probabilities.values()) == pytest.approx(1.0, abs=1e-3)
+    assert result.face_shape == max(result.probabilities, key=result.probabilities.__getitem__)

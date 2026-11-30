@@ -2,16 +2,22 @@
 and the `from`/`to` range rules.
 
 Boundaries are small fakes: interaction repository (the 3 admin aggregates) and product
-client (`list_catalog`). No DB, no network, no committed model. Explicit `from`/`to` dates
+client (`list_catalog`). No DB, no network, no committed model (except the model-versions
+list, which reads the committed `models/preference/` folder once). Explicit `from`/`to` dates
 keep every test independent of today's date.
 """
 import asyncio
-from datetime import date, datetime, time
+import json
+from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime, time
+from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.core import model_registry
 from app.core.config import Settings
 from app.db.models import BehaviorEventType
 from app.repositories.product_client import ProductServiceUnavailableError
@@ -273,3 +279,198 @@ def test_invalid_range_raises_with_vietnamese_message_ac11(date_from, date_to, m
 
     assert str(exc_info.value) == message
     assert repository.calls == []
+
+
+# --- Model versions of the "Model AI" page (plan 2026-11-30 admin AI model versions) -------
+# `MODELS_DIR` is monkeypatched to a tmp folder (or left on the committed one) and the
+# `model_settings` scope is a fake — never the real database.
+
+_ADMIN = UUID("33333333-3333-3333-3333-333333333333")
+_CHANGED_AT = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
+_COMMITTED_VERSION = "v1-sim-20261110-xgbrank"
+
+
+class FakeSettingsScope:
+    """`model_settings_repository_scope` stand-in holding at most the one row."""
+
+    def __init__(self, value: str | None = None):
+        self._value = value
+
+    @asynccontextmanager
+    async def __call__(self):
+        yield self
+
+    async def get(self, key: str):
+        if self._value is None:
+            return None
+        return SimpleNamespace(value=self._value, updated_at=_CHANGED_AT, updated_by=_ADMIN)
+
+    async def upsert(self, key, value, updated_by) -> None:
+        raise AssertionError("not expected in these tests")
+
+
+def _ci(mean: float) -> dict:
+    return {"mean": mean, "ci_low": mean - 0.01, "ci_high": mean + 0.01}
+
+
+def _write_version(models_dir: Path, version: str, created_at: str, report: dict | None = None) -> None:
+    folder = models_dir / version
+    folder.mkdir(parents=True)
+    card = {
+        "version": version,
+        "algorithm": "XGBoost ranker",
+        "objective": "rank:ndcg",
+        "label_definition": "purchase or add-to-cart",
+        "created_at": created_at,
+        "model_size_mb": 2.03,
+        "best_params": {"max_depth": 4},
+        "calibration": {"method": "sigmoid", "a": 1.0, "b": 0.0, "raw_score": "margin"},
+        "feature_names": ["f1", "f2"],
+        "feature_schema_version": "rec-v1",
+        "uses_face_shape_features": False,
+        "price_band_edges": [900_000.0, 1_800_000.0],
+        "metrics": {
+            "val": {"ndcg@10": 0.38},
+            "brier": {"val": 0.11, "test": 0.12},
+            "test": {
+                "ndcg@5": _ci(0.18),
+                "ndcg@10": _ci(0.24),
+                "hitrate@5": _ci(0.30),
+                "hitrate@10": _ci(0.45),
+                "precision@5": _ci(0.06),
+                "precision@10": _ci(0.05),
+                "recall@5": _ci(0.30),
+                "recall@10": _ci(0.45),
+                "n_users": {"mean": 1859.0},
+                "coverage@10": {"mean": 0.9},
+            },
+        },
+        "training_data_summary": {
+            "source": "simulated",
+            "users": 1859,
+            "items": 60,
+            "events": 44390,
+            "catalog_source": "seed",
+            "seeds": {"sim": 42},
+        },
+        "library_versions": {"xgboost": "3.2.0"},
+    }
+    (folder / "model.json").write_text("{}", encoding="utf-8")
+    (folder / "model_card.json").write_text(json.dumps(card), encoding="utf-8")
+    if report is not None:
+        (folder / "report").mkdir()
+        (folder / "report" / "preference_results.json").write_text(json.dumps(report), encoding="utf-8")
+        for name in ("reliability.png", "metrics_bar.png"):
+            (folder / "report" / name).write_bytes(b"\x89PNG fake")
+
+
+_REPORT = {
+    "best": "xgbrank",
+    "models": {"popularity": {"val_ndcg@10": 0.29}, "xgbrank": {"val_ndcg@10": 0.38}},
+    "all_users": {
+        "popularity": {"ndcg@10": _ci(0.20), "hitrate@10": _ci(0.40)},
+        "xgbrank": {"ndcg@10": _ci(0.24), "hitrate@10": _ci(0.45)},
+    },
+}
+
+
+def _model_service(model=None, row: str | None = None) -> AdminService:
+    return AdminService(
+        FakeInteractionRepository(),
+        FakeProductClient(),
+        _SETTINGS,
+        model,
+        settings_scope=FakeSettingsScope(row),
+    )
+
+
+def test_list_models_returns_the_committed_version_in_popularity_mode_AC2() -> None:
+    result = asyncio.run(_model_service(model=None).list_models())
+
+    assert (result.mode, result.activeVersion, result.updatedAt, result.updatedBy) == (
+        "popularity",
+        None,
+        None,
+        None,
+    )
+    assert [item.version for item in result.items] == [_COMMITTED_VERSION]
+    item = result.items[0]
+    assert item.isActive is False
+    assert item.hasReport is True
+    assert [metric.key for metric in item.headlineMetrics] == ["ndcgAt10", "hitRateAt10"]
+
+
+def test_list_models_marks_only_the_live_version_active_and_sorts_newest_first_AC3_AC30(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)
+    _write_version(tmp_path, "v1-sim-20261110-xgbrank", "2026-11-10T10:00:00+00:00", _REPORT)
+    _write_version(tmp_path, "v2-sim-20261120-xgbrank", "2026-11-20T10:00:00+00:00")
+    (tmp_path / "v3-sim-20261125-xgbrank").mkdir()  # no card -> skipped
+    # Tracked by the registry the way `load_preference_model` / `activate` leave it: the active
+    # version is the FOLDER the live model came from (a model built outside the registry has none).
+    live = (object(), {"version": "v1-sim-20261110-xgbrank"})
+    monkeypatch.setattr(model_registry, "_preference_model", live)
+    monkeypatch.setattr(model_registry, "_loaded_version", (live, "v1-sim-20261110-xgbrank"))
+
+    result = asyncio.run(
+        _model_service(
+            model=model_registry.get_preference_model(), row="v1-sim-20261110-xgbrank"
+        ).list_models()
+    )
+
+    assert (result.mode, result.activeVersion) == ("model", "v1-sim-20261110-xgbrank")
+    assert (result.updatedAt, result.updatedBy) == (_CHANGED_AT.isoformat(), str(_ADMIN))
+    assert [(item.version, item.isActive, item.hasReport) for item in result.items] == [
+        ("v2-sim-20261120-xgbrank", False, False),
+        ("v1-sim-20261110-xgbrank", True, True),
+    ]
+    assert [m.model_dump() for m in result.items[1].headlineMetrics] == [
+        {"key": "ndcgAt10", "value": 0.24},
+        {"key": "hitRateAt10", "value": 0.45},
+    ]
+
+
+def test_model_detail_maps_card_metrics_with_ci_and_report_comparison_AC9_AC10(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(model_registry, "MODELS_DIR", tmp_path)
+    _write_version(tmp_path, "v1-sim-20261110-xgbrank", "2026-11-10T10:00:00+00:00", _REPORT)
+
+    detail = asyncio.run(_model_service().model_detail("v1-sim-20261110-xgbrank"))
+
+    assert (detail.algorithm, detail.objective, detail.trainedAt, detail.isActive) == (
+        "XGBoost ranker",
+        "rank:ndcg",
+        "2026-11-10T10:00:00+00:00",
+        False,
+    )
+    assert detail.bestParams == {"max_depth": 4}
+    assert detail.trainingData.model_dump() == {
+        "source": "simulated",
+        "users": 1859,
+        "items": 60,
+        "events": 44390,
+        "catalogSource": "seed",
+        "seeds": {"sim": 42},
+    }
+    metrics = detail.metrics
+    assert (metrics.valNdcgAt10, metrics.brierVal, metrics.brierTest) == (0.38, 0.11, 0.12)
+    assert (metrics.nUsers, metrics.coverageAt10) == (1859.0, 0.9)
+    assert metrics.test.ndcgAt5.model_dump() == pytest.approx(
+        {"mean": 0.18, "ciLow": 0.17, "ciHigh": 0.19}
+    )
+    assert metrics.test.hitRateAt5.model_dump() == pytest.approx(
+        {"mean": 0.30, "ciLow": 0.29, "ciHigh": 0.31}
+    )
+    assert metrics.test.ndcgAt10.mean == 0.24 and metrics.test.hitRateAt10.mean == 0.45
+    assert detail.ranking.model_dump() == {"alpha": 0.7, "beta": 0.3, "preferenceNorm": "rank"}
+
+    assert [
+        (row.key, row.valNdcgAt10, row.ndcgAt10.mean, row.hitRateAt10.ciHigh, row.isBest)
+        for row in detail.report.comparison
+    ] == [
+        ("popularity", 0.29, 0.20, pytest.approx(0.41), False),
+        ("xgbrank", 0.38, 0.24, pytest.approx(0.46), True),
+    ]
+    assert [image.name for image in detail.report.images] == ["metrics_bar.png", "reliability.png"]

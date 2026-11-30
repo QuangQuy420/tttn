@@ -17,8 +17,12 @@ test("admin sees the AI models and the behavior analytics", async ({ page }) => 
   ).toBeVisible();
   const cards = page.locator(".admin-model-card");
   await expect(cards).toHaveCount(2);
+  // Scoped to the stat-tile labels: each card also holds a versions table ("Tên phiên bản",
+  // "Dùng phiên bản này"), which a card-wide getByText("Phiên bản") would match too.
   for (const card of await cards.all()) {
-    await expect(card.getByText("Phiên bản")).toBeVisible();
+    await expect(
+      card.locator(".admin-stat-card__label").getByText("Phiên bản", { exact: true }),
+    ).toBeVisible();
   }
   // The app's ErrorState; a bare [role=alert] would also match Next.js's route announcer.
   const errorState = page.locator("p[role=alert].error-state");

@@ -3,7 +3,7 @@
 
 Every boundary is a small fake: product client (`list_catalog`), interaction repository,
 face-analysis client, impression scope, and a tiny `xgboost.Booster`-like model. No
-network, no DB, no committed model.
+network, no DB; only the runtime-switch test loads the committed model.
 """
 import asyncio
 from contextlib import asynccontextmanager
@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 from sqlalchemy.exc import OperationalError
 
+from app.core import model_registry
 from app.core.config import Settings
 from app.core.ttl_cache import TtlCache
 from app.db.models import BehaviorEventType
@@ -27,9 +28,11 @@ from app.schemas.recommend import (
     FaceShape,
     RecommendRequest,
 )
+from app.services import recommendation_service
 from app.services.recommendation_service import (
     BehaviorStoreUnavailableError,
     RecommendationService,
+    get_recommendation_service,
 )
 
 USER = UUID("11111111-1111-1111-1111-111111111111")
@@ -363,3 +366,51 @@ def test_for_you_passes_the_rank_preference_norm_to_the_ranking_AC12() -> None:
     )
     for item in items.values():
         assert item.finalScore == pytest.approx(0.6 * item.preferenceScore + 0.4 * item.faceFitScore)
+
+
+# --- Runtime model switch (plan 2026-11-30 admin AI model versions) ------------------------
+
+_COMMITTED_VERSION = "v1-sim-20261110-xgbrank"
+
+
+class _FakeSettingsScope:
+    """`model_settings_repository_scope` stand-in — never the real database."""
+
+    def __init__(self):
+        self.upserts: list[tuple] = []
+
+    @asynccontextmanager
+    async def __call__(self):
+        yield self
+
+    async def upsert(self, key, value, updated_by) -> None:
+        self.upserts.append((key, value, updated_by))
+
+
+def test_for_you_reports_the_activated_version_while_a_captured_request_keeps_the_old_one_AC12_AC14(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    impressions = ImpressionRecorder()
+    # The provider's process-wide pieces: fresh stats cache, impressions never reach the DB.
+    monkeypatch.setattr(recommendation_service, "_product_stats_cache", TtlCache())
+    monkeypatch.setattr(recommendation_service, "impression_repository_scope", impressions.scope)
+    monkeypatch.setattr(model_registry, "_preference_model", (_ZeroBooster(), _CARD))
+    monkeypatch.setattr(model_registry, "_loaded_version", None)
+
+    def provide() -> RecommendationService:
+        return get_recommendation_service(
+            FakeProductClient(_CATALOG),
+            FakeInteractionRepository(_purchase_and_view_rows()),
+            FakeFaceAnalysisClient(None),
+            _SETTINGS,
+        )
+
+    in_flight = provide()  # captured the old model before the swap
+    asyncio.run(model_registry.activate(_COMMITTED_VERSION, USER, _FakeSettingsScope()))
+
+    after = asyncio.run(provide().for_you(USER, limit=10, face_analysis_id=None))
+    before = asyncio.run(in_flight.for_you(USER, limit=10, face_analysis_id=None))
+
+    assert after.data.modelVersion == _COMMITTED_VERSION
+    assert before.data.modelVersion == "v-test"
+    assert [row["model_version"] for row in impressions.rows] == [_COMMITTED_VERSION, "v-test"]

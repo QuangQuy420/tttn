@@ -331,8 +331,9 @@ cancelled.
 ### 6. Admin (`web` `/admin`)
 
 Dashboard, products / brands / categories, review moderation, orders (status updates), saga
-logs and saga settings, users and roles, AI model info (`/admin/ai-models`) and behavior
-analytics (`/admin/analytics`: events per day, funnel, top products, face-shape distribution).
+logs and saga settings, users and roles, AI models (`/admin/ai-models`: the versions of both
+models, a detail page per version with its metrics and report images, and a button to switch
+the served version) and behavior analytics (`/admin/analytics`: events per day, funnel, top products, face-shape distribution).
 The gateway enforces the permissions; the web only hides what the user cannot open.
 
 ---
@@ -417,9 +418,11 @@ How each stack maps onto it:
   ranking dataset, training (Logistic Regression / Random Forest / XGBoost / XGBoost ranker)
   and the experiment that studies α / β for the hybrid score.
 
-`make export` writes a model and its `model_card.json` straight into the service's `models/`
-folder; the image is built with it, and the served version is chosen by
-`FACE_SHAPE_MODEL_VERSION` / `PREFERENCE_MODEL_VERSION`. Training and serving import the
+`make export` writes a model, its `model_card.json` and a `report/` folder (metrics + figures)
+straight into the service's `models/` folder; the image is built with it. The served version is
+chosen on `/admin/ai-models` ("Dùng phiên bản này", no restart, saved in the service's
+`model_settings` table); until a version is chosen there, `FACE_SHAPE_MODEL_VERSION` /
+`PREFERENCE_MODEL_VERSION` in the service `.env` decide. Training and serving import the
 **same feature code** (`app/ml` of each service), and a service refuses to start when the
 model's feature schema does not match. See `ml/README.md`.
 

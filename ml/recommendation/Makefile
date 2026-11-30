@@ -5,6 +5,8 @@
 #   make export RUN_NAME=v1-sim-YYYYMMDD   -> recommendation-service/models/preference/<run>-<algo>/
 # Plan 12: `make experiment-hybrid` -> reports/hybrid/ (PreferenceScore vs + FaceFit, alpha/beta on val;
 #   needs the exported model PREF_MODEL_DIR and the AI-1 test probabilities FACE_PROBS of ml/face-shape).
+# Then `make export-report VERSION=<run>-<algo>` -> copies the evaluate + hybrid report into
+#   recommendation-service/models/preference/<version>/report/ (model files untouched).
 # Smoke run (outputs under data/, card not in reports/):
 #   make all USERS=50 DAYS=10 SIM_SEED=1 CATALOG_SOURCE=seed SIM_DIR=data/smoke CARD_DIR=data/smoke/reports
 
@@ -39,12 +41,14 @@ HYBRID_DIR ?= reports/hybrid
 # Service default reported next to the val-selected config (product decision, plan 12 Q5).
 SERVICE_NORM ?= rank
 SERVICE_ALPHA ?= 0.6
+# Exported version folder for `make export-report`, e.g. v1-sim-20261110-xgbrank.
+VERSION ?=
 
 export PYTHONPATH := ../../recommendation-service:src
 RUN = $(PYTHON) -m recsys
 SIM_ARGS = $(if $(SIM_SEED),--seed $(SIM_SEED)) $(if $(USERS),--users $(USERS)) $(if $(DAYS),--days $(DAYS))
 
-.PHONY: simulate publish export-real dataset card all train evaluate export experiment-hybrid
+.PHONY: simulate publish export-real dataset card all train evaluate export experiment-hybrid export-report
 
 simulate:
 	$(RUN).simulate --config $(CONFIG) --out-dir $(SIM_DIR) --catalog-source $(CATALOG_SOURCE) $(SIM_ARGS)
@@ -74,3 +78,6 @@ export:
 
 experiment-hybrid:
 	$(RUN).experiment_hybrid --dataset-dir $(DATASET_DIR) --personas $(SIM_DIR)/personas.parquet --model-dir $(PREF_MODEL_DIR) --face-probabilities $(FACE_PROBS) --reports-dir $(HYBRID_DIR) --seed $(TRAIN_SEED) --service-norm $(SERVICE_NORM) --service-alpha $(SERVICE_ALPHA)
+
+export-report:
+	$(RUN).export_report --version "$(VERSION)" --hybrid-dir $(HYBRID_DIR)

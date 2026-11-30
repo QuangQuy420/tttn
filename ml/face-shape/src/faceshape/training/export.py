@@ -6,12 +6,16 @@ Writes `<export-dir>/<version>/model.joblib` (the `CalibratedClassifierCV` of th
 Metrics come from `metrics_<algo>.json` written by `make evaluate` (the test set is not re-run).
 Fails when `model.joblib` is larger than `training.max_model_mb`. `--export-dir` overrides
 `training.export_dir` (the sample run writes to `data/runs/sample/export`).
+Plan 2026-11-30: refuses an existing version folder (an exported model is never overwritten), writes
+`trained_at` (= `created_at` of the run's tuning.json, when present) into the card, and copies the run's
+report into `<version>/report/` (see export_report.py); any failure removes the new version folder.
 """
 from __future__ import annotations
 
 import json
 import platform
 import re
+import shutil
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version as package_version
 from pathlib import Path
@@ -21,6 +25,7 @@ import pandas as pd
 
 from app.ml.face_features import FEATURE_NAMES, FEATURE_SCHEMA_VERSION
 from faceshape.common import DataPaths, build_parser, fail, parse, require_file
+from faceshape.training.export_report import REPORT_DIR, copy_report
 from faceshape.training.shared import ALGO_NAMES, class_names, label_order, load_calibration, load_tuning, model_path, select_best
 
 _LIBRARIES = {"sklearn": "scikit-learn", "numpy": "numpy", "scipy": "scipy", "joblib": "joblib", "xgboost": "xgboost", "mediapipe": "mediapipe"}
@@ -77,43 +82,53 @@ def main() -> None:
     now = datetime.now(timezone.utc)
     model_version = f"{args.run_name}-{algo}"
     target = export_dir / model_version
-    target.mkdir(parents=True, exist_ok=True)
-    model_file = target / "model.joblib"
-    joblib.dump(model, model_file, compress=3)
-    size_mb = model_file.stat().st_size / 1024**2
-    max_mb = float(cfg["max_model_mb"])
-    if size_mb > max_mb:
-        model_file.unlink()
-        fail(f"{model_file} is {size_mb:.2f} MB, above training.max_model_mb={max_mb:g} - limit the model size.")
+    if target.exists():
+        fail(f"{target} already exists - an exported version is never overwritten (pick a new --run-name).")
+    target.mkdir(parents=True)
+    # From here on the folder is ours (the exists-guard ran first): any failure removes it.
+    try:
+        model_file = target / "model.joblib"
+        joblib.dump(model, model_file, compress=3)
+        size_mb = model_file.stat().st_size / 1024**2
+        max_mb = float(cfg["max_model_mb"])
+        if size_mb > max_mb:
+            fail(f"{model_file} is {size_mb:.2f} MB, above training.max_model_mb={max_mb:g} - limit the model size.")
 
-    card = {
-        "version": model_version,
-        "created_at": now.isoformat(timespec="seconds"),
-        "algorithm": ALGO_NAMES[algo],
-        "estimator": f"CalibratedClassifierCV(FrozenEstimator({type(model.estimator.estimator).__name__}), method={cfg['calibration']})",
-        "calibration": {"method": cfg["calibration"], "sample_weight": cfg.get("calibration_weight")},
-        "selection": cfg.get("selection", "tuning_cv"),
-        "best_params": tuning["algos"][algo]["best_params"],
-        "classes": class_names(model, label_order(config)),
-        "feature_names": list(FEATURE_NAMES),
-        "feature_schema_version": FEATURE_SCHEMA_VERSION,
-        "metrics": {
-            "cv_macro_f1": tuning["algos"][algo]["cv_macro_f1"],
-            "cv_macro_f1_calibrated": calibration.get("cv_macro_f1_calibrated"),
-            "cv_macro_f1_calibrated_std": calibration.get("cv_macro_f1_calibrated_std"),
-            "cv_folds": tuning["cv_folds"],
-            "test_accuracy": metrics["accuracy"],
-            "test_macro_f1": metrics["macro_f1"],
-            "test_brier": metrics.get("test_brier"),
-            "n_test": metrics["n_test"],
-            "per_class": metrics["per_class"],
-        },
-        "training_data_summary": _data_summary(paths),
-        "library_versions": _library_versions(),
-        "model_size_mb": round(size_mb, 3),
-    }
-    (target / "model_card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
-    print(f"Exported {ALGO_NAMES[algo]} as {model_version} ({size_mb:.2f} MB) to {target}.")
+        card: dict[str, Any] = {
+            "version": model_version,
+            "created_at": now.isoformat(timespec="seconds"),
+            "algorithm": ALGO_NAMES[algo],
+            "estimator": f"CalibratedClassifierCV(FrozenEstimator({type(model.estimator.estimator).__name__}), method={cfg['calibration']})",
+            "calibration": {"method": cfg["calibration"], "sample_weight": cfg.get("calibration_weight")},
+            "selection": cfg.get("selection", "tuning_cv"),
+            "best_params": tuning["algos"][algo]["best_params"],
+            "classes": class_names(model, label_order(config)),
+            "feature_names": list(FEATURE_NAMES),
+            "feature_schema_version": FEATURE_SCHEMA_VERSION,
+            "metrics": {
+                "cv_macro_f1": tuning["algos"][algo]["cv_macro_f1"],
+                "cv_macro_f1_calibrated": calibration.get("cv_macro_f1_calibrated"),
+                "cv_macro_f1_calibrated_std": calibration.get("cv_macro_f1_calibrated_std"),
+                "cv_folds": tuning["cv_folds"],
+                "test_accuracy": metrics["accuracy"],
+                "test_macro_f1": metrics["macro_f1"],
+                "test_brier": metrics.get("test_brier"),
+                "n_test": metrics["n_test"],
+                "per_class": metrics["per_class"],
+            },
+            "training_data_summary": _data_summary(paths),
+            "library_versions": _library_versions(),
+            "model_size_mb": round(size_mb, 3),
+        }
+        # Training time of the run (the card's `created_at` is the export time).
+        if tuning.get("created_at"):
+            card["trained_at"] = tuning["created_at"]
+        (target / "model_card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
+        n_report = copy_report(args.out_dir, target)
+    except BaseException:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    print(f"Exported {ALGO_NAMES[algo]} as {model_version} ({size_mb:.2f} MB) to {target} with {n_report} report files in {REPORT_DIR}/.")
 
 
 if __name__ == "__main__":

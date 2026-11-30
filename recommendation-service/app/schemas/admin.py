@@ -1,11 +1,11 @@
-"""Pydantic response DTOs for the `/admin/*` endpoints (wrapped in `ApiResponse[T]`).
+"""Pydantic DTOs for the `/admin/*` endpoints (responses wrapped in `ApiResponse[T]`).
 
 camelCase field names written directly, like the other DTOs. `from` is a Python keyword, so
 the range fields are `date_from` / `date_to` serialized as `from` / `to` (FastAPI serializes
 `response_model` by alias).
 """
 import datetime as dt
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -35,6 +35,130 @@ class PreferenceModelInfoDto(BaseModel):
     alpha: float
     beta: float
     preferenceNorm: str
+
+
+PreferenceMode = Literal["model", "popularity"]
+
+
+class HeadlineMetricDto(BaseModel):
+    key: Literal["ndcgAt10", "hitRateAt10"]
+    value: float | None
+
+
+class ModelVersionItemDto(BaseModel):
+    version: str
+    algorithm: str | None
+    # `card.trained_at ?? card.created_at` (preference cards have no `trained_at`).
+    trainedAt: str | None
+    # Always 2 entries: `ndcgAt10`, `hitRateAt10`.
+    headlineMetrics: list[HeadlineMetricDto]
+    isActive: bool
+    hasReport: bool
+
+
+class ModelListDto(BaseModel):
+    """`activeVersion` is the in-memory model (null in popularity mode); `updatedAt` /
+    `updatedBy` come from the `active_model_version` row, null when there is no row or it
+    names another version than `activeVersion`."""
+
+    mode: PreferenceMode
+    activeVersion: str | None
+    updatedAt: str | None
+    updatedBy: str | None
+    items: list[ModelVersionItemDto]
+
+
+class MetricCiDto(BaseModel):
+    mean: float | None
+    ciLow: float | None
+    ciHigh: float | None
+
+
+class PreferenceTestMetricsDto(BaseModel):
+    ndcgAt5: MetricCiDto
+    ndcgAt10: MetricCiDto
+    hitRateAt5: MetricCiDto
+    hitRateAt10: MetricCiDto
+    precisionAt5: MetricCiDto
+    precisionAt10: MetricCiDto
+    recallAt5: MetricCiDto
+    recallAt10: MetricCiDto
+
+
+class PreferenceDetailMetricsDto(BaseModel):
+    valNdcgAt10: float | None
+    brierVal: float | None
+    brierTest: float | None
+    nUsers: float | None
+    coverageAt10: float | None
+    test: PreferenceTestMetricsDto
+
+
+class PreferenceTrainingDataDto(BaseModel):
+    source: str | None
+    users: int | None
+    items: int | None
+    events: int | None
+    catalogSource: str | None
+    seeds: dict[str, Any] | None
+
+
+class RankingSettingsDto(BaseModel):
+    alpha: float
+    beta: float
+    preferenceNorm: str
+
+
+class PreferenceComparisonRowDto(BaseModel):
+    key: str
+    valNdcgAt10: float | None
+    ndcgAt10: MetricCiDto
+    hitRateAt10: MetricCiDto
+    isBest: bool
+
+
+class ReportImageDto(BaseModel):
+    name: str
+
+
+class PreferenceReportDto(BaseModel):
+    comparison: list[PreferenceComparisonRowDto]
+    images: list[ReportImageDto]
+
+
+class PreferenceModelDetailDto(BaseModel):
+    """Card fields passed through; `report` is null when the version has no report images."""
+
+    version: str
+    algorithm: str | None
+    objective: str | None
+    labelDefinition: str | None
+    trainedAt: str | None
+    createdAt: str | None
+    isActive: bool
+    modelSizeMb: float | None
+    bestParams: dict[str, Any] | None
+    calibration: dict[str, Any] | None
+    featureNames: list[str]
+    featureSchemaVersion: str | None
+    usesFaceShapeFeatures: bool | None
+    priceBandEdges: list[float]
+    metrics: PreferenceDetailMetricsDto
+    trainingData: PreferenceTrainingDataDto
+    libraryVersions: dict[str, Any] | None
+    ranking: RankingSettingsDto
+    report: PreferenceReportDto | None
+
+
+class ReportFileDto(BaseModel):
+    name: str
+    contentType: Literal["image/png"]
+    dataBase64: str
+
+
+class ActivateModelRequest(BaseModel):
+    # Pattern checked by the service (400 "Tên phiên bản không hợp lệ", not VALIDATION_FAILED).
+    version: str
 
 
 class AnalyticsRangeDto(BaseModel):

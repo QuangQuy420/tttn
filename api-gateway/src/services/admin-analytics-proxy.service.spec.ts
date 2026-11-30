@@ -7,7 +7,7 @@ import { AdminAnalyticsProxyService } from './admin-analytics-proxy.service';
 
 describe('AdminAnalyticsProxyService', () => {
   let service: AdminAnalyticsProxyService;
-  let httpService: { get: jest.Mock };
+  let httpService: { get: jest.Mock; put: jest.Mock };
   let configService: { get: jest.Mock };
 
   const FACE_PROCESSING_SERVICE_URL = 'http://face-processing-service:8000';
@@ -16,7 +16,7 @@ describe('AdminAnalyticsProxyService', () => {
   const HEADERS = { 'X-Internal-Key': INTERNAL_API_KEY };
 
   beforeEach(() => {
-    httpService = { get: jest.fn() };
+    httpService = { get: jest.fn(), put: jest.fn() };
     configService = {
       get: jest.fn().mockReturnValue({
         faceProcessingServiceUrl: FACE_PROCESSING_SERVICE_URL,
@@ -102,6 +102,63 @@ describe('AdminAnalyticsProxyService', () => {
 
     await expect(
       service.getDailyEvents({ from: '2026-01-01', to: '2026-09-30' }),
+    ).rejects.toMatchObject({
+      status: HttpStatus.BAD_REQUEST,
+      response: errorEnvelope,
+    });
+  });
+
+  it.each([
+    ['listFaceShapeModels', FACE_PROCESSING_SERVICE_URL],
+    ['listPreferenceModels', RECOMMENDATION_SERVICE_URL],
+  ] as const)(
+    '%s sends X-Internal-Key to %s GET /admin/models and returns the body unchanged (AC21)',
+    async (method, baseUrl) => {
+      httpService.get.mockReturnValue(of(axiosResponse(envelope)));
+
+      const result = await service[method]();
+
+      expect(httpService.get).toHaveBeenCalledWith(`${baseUrl}/admin/models`, {
+        params: undefined,
+        headers: HEADERS,
+      });
+      expect(result).toEqual(envelope);
+    },
+  );
+
+  it.each([
+    ['activateFaceShapeModel', FACE_PROCESSING_SERVICE_URL],
+    ['activatePreferenceModel', RECOMMENDATION_SERVICE_URL],
+  ] as const)(
+    '%s PUTs the body to %s/admin/models/active with X-Internal-Key + X-User-Id (AC12, AC21)',
+    async (method, baseUrl) => {
+      httpService.put.mockReturnValue(of(axiosResponse(envelope)));
+      const body = { version: 'v2-full-real-20261005-svm' };
+
+      const result = await service[method](body, 'admin-user-1');
+
+      expect(httpService.put).toHaveBeenCalledWith(`${baseUrl}/admin/models/active`, body, {
+        headers: { ...HEADERS, 'X-User-Id': 'admin-user-1' },
+      });
+      expect(result).toEqual(envelope);
+    },
+  );
+
+  it('passes through an upstream 400 on activate with the same status and body (AC12)', async () => {
+    const errorEnvelope = {
+      success: false,
+      message: 'Phiên bản mô hình không hợp lệ',
+      error: { code: 'BAD_REQUEST', details: null },
+    };
+    const axiosError = {
+      isAxiosError: true,
+      message: 'Request failed with status code 400',
+      response: { status: 400, data: errorEnvelope },
+    } as AxiosError;
+    httpService.put.mockReturnValue(throwError(() => axiosError));
+
+    await expect(
+      service.activatePreferenceModel({ version: 'v9-missing' }, 'admin-user-1'),
     ).rejects.toMatchObject({
       status: HttpStatus.BAD_REQUEST,
       response: errorEnvelope,

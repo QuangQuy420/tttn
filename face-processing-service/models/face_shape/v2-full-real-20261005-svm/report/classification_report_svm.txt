@@ -1,0 +1,14 @@
+SVM (RBF) (test)
+
+              precision    recall  f1-score   support
+
+        OVAL      0.324     0.326     0.325       135
+       ROUND      0.550     0.522     0.536       136
+      SQUARE      0.782     0.754     0.768       138
+       HEART      0.420     0.333     0.372       141
+     DIAMOND      0.085     0.211     0.121        19
+      OBLONG      0.757     0.826     0.790       132
+
+    accuracy                          0.541       701
+   macro avg      0.486     0.495     0.485       701
+weighted avg      0.552     0.541     0.544       701

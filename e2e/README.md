@@ -11,7 +11,7 @@ MinIO are the ones from `infra/docker-compose.yml`.
 | `setup` | `tests/auth.setup.ts` | Registers a new customer and logs in through the UI; saves the session to `.auth/customer.json`. |
 | `chromium` | `tests/purchase-flow.spec.ts` | Product page → add to cart → cart → checkout → the saga confirms the order ("Đã xác nhận", fails at once on "Đã hủy") → 5-star review → home page shows "Dành cho bạn". |
 | `chromium` | `tests/face-and-tryon.spec.ts` | Upload `fixtures/face.png` → face shape + confidence → recommended frames → try-on with `?debug=1`. Passes only when the web sends a real `POST /api/events` with `"TRY_ON"` (sent after 3 s of face tracking) and the debug panel shows a positive FPS. |
-| `chromium` | `tests/admin.spec.ts` | Admin login → `/admin/ai-models` (both model cards show "Phiên bản") → `/admin/analytics` (charts or the empty-state text, no error). |
+| `chromium` | `tests/admin.spec.ts` | Admin login → `/admin/ai-models` (exactly 2 model cards, each with a "Phiên bản" stat tile; the cards also hold the versions tables) → `/admin/analytics` (charts or the empty-state text, no error). |
 | `resilience` | `tests/resilience.spec.ts` | (a) Two concurrent checkouts with the same `Idempotency-Key` return the same `orderId`; a third one has `Idempotent-Replayed: true`. (b) `docker compose stop rabbitmq` → checkout still returns 201 and the order stays `PENDING` → `start rabbitmq` → the order becomes `CONFIRMED` within 180 s (the time is printed). |
 
 ## Run
@@ -70,9 +70,10 @@ origin and the camera permission depend on it.
 - **Auth rate limit:** the gateway allows 5 register and 5 login requests per minute per IP. One
   full run uses 1 register + 2 logins (customer, admin). Wait about a minute between full runs, or
   you get 429 in `auth.setup.ts`.
-- **Admin precondition:** the `admin` / `Admin@123` account exists, and `recommendation-service/.env`
-  sets `PREFERENCE_MODEL_VERSION`; without it the PreferenceScore card shows no "Phiên bản" and
-  `admin.spec.ts` fails.
+- **Admin precondition:** the `admin` / `Admin@123` account exists, and recommendation-service
+  serves a model: a version chosen on `/admin/ai-models` (saved in its database) or, when none was
+  chosen, `PREFERENCE_MODEL_VERSION` in `recommendation-service/.env`. In popularity mode the
+  PreferenceScore card shows no "Phiên bản" tile and `admin.spec.ts` fails.
 - **Mock payment** succeeds only when the order total is at least 1,000,000 VND, so the specs buy
   products with `minPrice=1000000` (the purchase flow takes the cheapest one, the resilience tests the
   2nd and 3rd).
