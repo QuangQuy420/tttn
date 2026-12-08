@@ -131,6 +131,31 @@ Every step is also a module: `python -m faceshape.<stage>.<step> --config config
 | `split` | `dataset.split` | `processed/splits.csv` |
 | `card` | `dataset.dataset_card` | `reports/dataset/dataset_card.md`, `reports/dataset/class_balance.png` (committed; `CARD_DIR=` changes the folder) |
 
+### Pipeline map (which file is which ML stage)
+
+The folders group code by topic, not by run order: `dataset/split.py` runs after `features/`, and
+`dataset/identity.py` runs before it. Read this table top to bottom to follow one model from raw
+images to the service. Run order: `make all` (= `model download manifest review dedup identity
+landmarks features split card`), then `make train evaluate export`.
+
+| # | ML stage | make target | file (under `src/faceshape/` unless a path is given) |
+|---|---|---|---|
+| 1 | Problem + metric | - | `config.yaml` (`classes`, thresholds, seeds; the tuning metric is macro-F1) |
+| 2 | Collect data | `download` | `dataset/download.py` |
+| 3 | Label | `manifest`, `review` | `dataset/manifest.py` (label = class folder name, mapped by `class_map`), `dataset/contact_sheet.py` (HTML sheets for the manual check, `relabels.csv`) |
+| 4 | Clean | `dedup`, `landmarks` | `dataset/dedup.py` (duplicates), `features/extract_landmarks.py` (rejects `no_face`, `multi_face`, `small_face`, `yaw_exceeded`, ...) |
+| 5 | Features | `landmarks`, `features` | `features/extract_landmarks.py` (478 landmarks), `features/build_features.py` (20 features) -> calls `face-processing-service/app/ml/face_features.py` |
+| 6 | Split train / val / test | `identity`, `split`, `card` | `dataset/identity.py` (person ids, so one person stays in one split), `dataset/split.py`, `dataset/dataset_card.py` (summary of steps 2-6) |
+| 7 | Baseline | inside `evaluate` | `evaluation/baselines.py` (two rule-based methods, no make target of their own) |
+| 8 | Choose the algorithm | `train` | `training/shared.py` (the SVM / RF / XGBoost estimators, `select_best`) |
+| 9 | Tune hyperparameters | `train` (1/2) | `training/tune.py` + `config.yaml` -> `training.grids` |
+| 10 | Calibrate probabilities | `train` (2/2), `calibrate` | `training/calibrate.py` |
+| 11 | Score the test split (once) | `evaluate`, `test-probabilities` | `evaluation/evaluate.py`, `evaluation/test_probabilities.py` (read-only second pass, input of the `ml/recommendation` hybrid experiment) |
+| 12 | Package for the service | `export`, `export-report` | `training/export.py`, `training/export_report.py` |
+| 13 | Experiments + new versions | `ablation`, `curated-*` | `evaluation/ablation.py` (which features matter; CV on train+val, never test), `dataset/curated.py` (datasets of v3-v5), `evaluation/compare.py` (v2 vs v3-v5) |
+
+Helpers that are not a stage: `common.py` (config, paths, CLI), `dataset/sample.py` (`make sample`).
+
 - `make all` runs every step in order; you can also re-run a single step (e.g. `make split`).
 - `make sample` builds the full manifest, then runs the later steps on a seeded, class-stratified
   ~100-image subset in `data/datasets/sample/` (card in `data/runs/sample/reports/` via `CARD_DIR`), so full outputs

@@ -142,7 +142,7 @@ class HttpxProductServiceClient:
 
         # product-service wraps lists in the shared envelope `{success, message, data, meta}`.
         body = response.json()
-        return [RecommendedProductDto(**item, score=0.0) for item in body["data"]]
+        return [RecommendedProductDto(**item) for item in body["data"]]
 
     async def list_catalog(self) -> list[CatalogProductDto]:
         cached = await self._catalog_cache.get()

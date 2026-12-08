@@ -10,7 +10,7 @@ personalized ranker (PreferenceScore).
 - `POST /recommend` — accepts `faceShape` (+ optional filters: gender, price, page/limit)
   and an optional `X-User-Id` header → ranks the WHOLE catalog (not only products tagged
   with that face shape); personalized when `X-User-Id` is a valid UUID. Each item has
-  `score` (= `finalScore`, 0–1), `preferenceScore`, `faceFitScore`, `finalScore`, `reasons[]`.
+  `preferenceScore`, `faceFitScore`, `finalScore` (all 0–1) and `reasons[]`.
 - `GET /recommendations/for-you?limit=10&faceAnalysisId=` — header `X-User-Id` required
   (400 otherwise): personal list from the user's behavior + their latest (or chosen) face
   analysis; purchased products are left out; top-10 has at most 3 per frame shape and 3 per

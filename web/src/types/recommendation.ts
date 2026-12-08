@@ -15,7 +15,7 @@ export interface RecommendRequest {
   limit?: number;
 }
 
-// Only the fields `web` needs to render a card, plus a ranking `score` — a narrower shape than
+// Only the fields `web` needs to render a card, plus the ranking scores — a narrower shape than
 // the full `Product` type (no genderTarget/category/variants/description/etc.), mirroring
 // RecommendedProductDto (recommendation-service/app/schemas/recommend.py) exactly.
 export interface RecommendedProduct {
@@ -28,8 +28,6 @@ export interface RecommendedProduct {
   brand: Brand;
   images: ProductImage[];
   faceShapes: FaceShapeTag[];
-  // Ranking score on a 0–1 scale — equals `finalScore` (was 0–10 before the hybrid ranker).
-  score: number;
   // Hybrid ranker components, each 0–1: finalScore = α·preferenceScore + β·faceFitScore.
   preferenceScore: number;
   faceFitScore: number;

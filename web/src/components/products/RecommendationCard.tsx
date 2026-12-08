@@ -40,7 +40,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
 
 // Same card-style layout as ProductCard, but built for RecommendedProduct's narrower shape
 // (no genderTarget/category/variants — recommendation-service only returns what a card needs
-// plus a ranking `score`), so ProductCard itself isn't reused directly.
+// plus the ranking scores), so ProductCard itself isn't reused directly.
 export function RecommendationCard({
   product,
   onTryOnPhoto,

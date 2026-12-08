@@ -209,7 +209,7 @@ def test_recommend_ranks_the_whole_catalog_and_keeps_the_paginated_envelope_AC10
     assert [item.id for item in response.data] == [P_SQUARE, P_RECT]
     assert response.meta.model_dump() == {"page": 1, "limit": 2, "total": 4, "totalPages": 2}
     top = response.data[0]
-    assert top.score == top.finalScore == pytest.approx(0.4 * 1.0)  # score = finalScore, 0–1 (AC10)
+    assert top.finalScore == pytest.approx(0.4 * 1.0)  # 0–1 scale (AC10)
     assert top.faceFitScore == pytest.approx(1.0)
     assert top.preferenceScore == 0.0
     assert interactions.history_calls == []  # anonymous → no user history read

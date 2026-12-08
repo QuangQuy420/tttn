@@ -329,7 +329,6 @@ def _face_input(analysis: FaceAnalysisSummary | None) -> FaceInput | None:
 def _to_dto(dto: CatalogProductDto, item: ScoredProduct) -> RecommendedProductDto:
     return RecommendedProductDto(
         **{field: getattr(dto, field) for field in _CARD_FIELDS},
-        score=item.final,
         preferenceScore=item.preference,
         faceFitScore=item.face_fit,
         finalScore=item.final,

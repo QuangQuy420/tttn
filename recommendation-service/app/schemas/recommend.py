@@ -70,7 +70,7 @@ class BrandSummaryDto(BaseModel):
 
 
 class RecommendedProductDto(BaseModel):
-    """Just the fields `web` needs to render a product card, plus a ranking `score`.
+    """Just the fields `web` needs to render a product card, plus the ranking scores.
 
     Field names/casing/nesting mirror product-service's `ProductResponseDto`
     (`product-service/src/routes/dto/product-response.dto.ts`) field-for-field —
@@ -86,7 +86,6 @@ class RecommendedProductDto(BaseModel):
     brand: BrandSummaryDto
     images: list[ProductImageDto]
     faceShapes: list[FaceShape]
-    score: float = Field(..., description="Ranking score on a 0–1 scale — equal to `finalScore`")
     # Hybrid ranking parts (all in [0, 1]); defaults keep `product_client.list_products` parsing.
     preferenceScore: float = 0.0
     faceFitScore: float = 0.0
