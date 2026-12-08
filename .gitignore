@@ -52,3 +52,5 @@ ml/**/.cache/
 ml/**/*.parquet
 
 tool-generate-image/*
+
+docs/*

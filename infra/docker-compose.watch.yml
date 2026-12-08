@@ -24,6 +24,10 @@ services:
     build:
       context: ../api-gateway
       target: dev
+    # `nest start --watch` compiles all TypeScript on every start. With the whole stack starting
+    # at once this took 122 s and 212 s in two measured runs, far over the base file's 30s.
+    healthcheck:
+      start_period: 300s
     develop:
       watch:
         - action: sync
@@ -36,6 +40,10 @@ services:
     build:
       context: ../product-service
       target: dev
+    # `nest start --watch` compiles all TypeScript on every start. With the whole stack starting
+    # at once this took 122 s and 212 s in two measured runs, far over the base file's 30s.
+    healthcheck:
+      start_period: 300s
     develop:
       watch:
         - action: sync

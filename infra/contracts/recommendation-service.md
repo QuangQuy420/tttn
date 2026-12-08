@@ -33,7 +33,7 @@ finalScore = α · preferenceScore + β · faceFitScore        (all three in [0,
 
 ## `RecommendedProductDto` (each item of `POST /recommend` and `for-you`)
 
-Existing fields are unchanged; plan 11 only **adds** fields.
+Plan 11 added the three score fields and `reasons`; the legacy `score` field was removed later.
 
 ```jsonc
 {
@@ -44,8 +44,7 @@ Existing fields are unchanged; plan 11 only **adds** fields.
   "images": [ { "id": "uuid", "variantId": "uuid|null", "imageUrl": "…",
                 "isThumbnail": true, "sortOrder": 0, "kind": "GALLERY" } ],
   "faceShapes": ["OVAL"],
-  "score": 0.71,              // = finalScore. CHANGED SCALE in plan 11: 0–1 (was 0–10)
-  // added in plan 11
+  // hybrid ranking scores (plan 11); the old `score` field (= finalScore) was removed
   "preferenceScore": 0.64,    // [0, 1]
   "faceFitScore": 0.82,       // [0, 1]
   "finalScore": 0.71,         // α·preferenceScore + β·faceFitScore

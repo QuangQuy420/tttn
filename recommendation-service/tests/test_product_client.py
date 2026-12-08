@@ -59,7 +59,7 @@ def test_list_products_parses_a_successful_response(monkeypatch: pytest.MonkeyPa
 
     assert len(products) == 1
     assert products[0].id == "p1"
-    assert products[0].score == 0.0
+    assert products[0].finalScore == 0.0
     params = captured_request["url"].params
     assert params["faceShape"] == "ROUND"
     assert params["limit"] == "5"

@@ -47,6 +47,31 @@ To build a dataset from real data: `make dataset INTERACTIONS=data/real/interact
 Only code, `configs/` and `reports/` (dataset card, `preference_results.*`, `figures/`) are committed; everything under `data/` is git-ignored
 (root `.gitignore`: `ml/**/data/`, `ml/**/*.parquet`).
 
+## Pipeline map (which file is which ML stage)
+
+Read top to bottom to follow the model from events to the service. Run order: `make all`
+(= `simulate dataset`), then `make train evaluate export`. One file, `build_dataset.py`, covers
+stages 3-6; the numbers in brackets are the numbered parts of its module docstring, in the order
+they run (label -> split -> negatives -> features).
+
+| # | ML stage | make target | file (under `src/recsys/` unless a path is given) |
+|---|---|---|---|
+| 1 | Problem + metric | - | `metrics.py` (NDCG@K, HitRate@K, ...), `configs/sim.yaml` |
+| 2 | Collect data | `simulate`; `publish`, `export-real` | `catalog.py` + `simulate.py` (simulated events); `publish.py` (send them through the stack), `export_real.py` (read the `interactions` table) |
+| 3 | Label | `dataset` | `build_dataset.py` [2]: graded label 0-4 from the event type |
+| 4 | Clean + build examples | `dataset` | `build_dataset.py` [1] drops events outside the catalog, [2] cancels LIKE / UNLIKE, [4] samples 20 negatives per positive |
+| 5 | Features | `dataset` | `build_dataset.py` [5] -> calls `recommendation-service/app/ml/features.py` (63 features) |
+| 6 | Split train / val / test | `dataset`, `card` | `build_dataset.py` [3] (per user, by time: last positive = test, second-last = val), `dataset_card.py` (summary of steps 2-6) |
+| 7 | Baseline | inside `train`, `evaluate` | `baselines.py` (popularity, content-based, optional ALS) |
+| 8 | Choose the algorithm | `train` | `train.py` (`FAMILIES`: LR, RF, XGBoost binary, XGBoost ranker) |
+| 9 | Tune hyperparameters | `train` | `train.py` (the `grid` of each family, scored by val NDCG@10) |
+| 10 | Calibrate probabilities | `train` | `train.py` (sigmoid on the val raw score) |
+| 11 | Score the test split (once) | `evaluate` | `evaluate.py` + `metrics.py` |
+| 12 | Package for the service | `export`, `export-report` | `export.py`, `export_report.py` |
+| 13 | Experiments | `experiment-hybrid` | `experiment_hybrid.py`, `face_noise.py` (PreferenceScore + FaceFit, alpha / beta) |
+
+Helper that is not a stage: `common.py` (I/O, schemas).
+
 ## Train & evaluate (plan 10, PreferenceScore)
 
 Plan `.planning/2026-09-29-10-preference-model-training.md`. Needs the dataset above
