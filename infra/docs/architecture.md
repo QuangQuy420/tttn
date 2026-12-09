@@ -37,7 +37,9 @@ recommendation and virtual try-on. It runs **locally only** via Docker Compose.
 | recommendation-service   | Python + FastAPI + XGBoost | Postgres `recommendation_db` (behavior events, impressions) + Redis (catalog cache `rec:catalog:v1`, TTL 300 s) |
 | web                      | Next.js + TypeScript | — (MediaPipe + AR try-on run in the browser) |
 
-Shared infrastructure in `infra/docker-compose.yml`: `postgres`, `redis`, `minio`, `rabbitmq`.
+Shared infrastructure in `infra/docker-compose.yml`: `postgres`, `pgbouncer`, `redis`, `minio`,
+`rabbitmq`. The six DB-backed services reach Postgres through `pgbouncer` (session-mode pooler,
+port 6432 — ADR 0006).
 Redis has three separate uses — order-service carts (data), gateway permissions cache and
 recommendation-service catalog cache (both caches only; losing them costs latency, not
 correctness — ADR 0005).
@@ -123,6 +125,8 @@ browser → api-gateway → order-service             (cancel a paid order → r
   [ADR 0004](adr/0004-behavior-events-over-rabbitmq.md).
 - **Caching + rate limit** — Redis cache-aside with event invalidation; in-memory gateway rate
   limit — [ADR 0005](adr/0005-redis-cache-and-event-invalidation.md).
+- **Connection pooling** — PgBouncer in session mode between the services and Postgres —
+  [ADR 0006](adr/0006-pgbouncer-connection-pooling.md).
 - **Face image storage** — S3, local via MinIO; private bucket + presigned URLs.
 
 ## Layered design (per backend service)

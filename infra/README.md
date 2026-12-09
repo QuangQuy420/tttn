@@ -30,7 +30,7 @@ Then set two secrets by hand (see the warning in the root [`README.md`](../READM
 
 ```bash
 cd infra
-docker compose up -d --build --wait                      # builds 8 images, starts 12 containers
+docker compose up -d --build --wait                      # builds 8 images, starts 13 containers
 docker compose exec product-service node dist/seed.js   # once: 60 products, 8 brands, 5 categories
 ```
 
@@ -267,9 +267,45 @@ If your volume already exists, create a newly added database by hand, e.g.:
 docker compose exec postgres createdb -U app recommendation_db
 ```
 
+### PgBouncer
+
+The six services do not connect to Postgres directly. Their `DATABASE_URL` points to
+`pgbouncer:6432`, a PgBouncer connection pooler in **session mode** that forwards to
+`postgres:5432` ([ADR 0006](docs/adr/0006-pgbouncer-connection-pooling.md)). Migrations at
+startup use the same URL. Admin and seed commands (`docker compose exec postgres ...`, port
+`5432` on the host) still go to the `postgres` container directly, on purpose.
+
+PgBouncer is published on host port `6432`. Its admin console is the virtual `pgbouncer`
+database (the commands read the user and password already set in the container):
+
+```bash
+docker compose exec pgbouncer sh -c 'PGPASSWORD="$DB_PASSWORD" psql -h 127.0.0.1 -p 6432 -U "$DB_USER" pgbouncer -c "SHOW POOLS;"'
+docker compose exec pgbouncer sh -c 'PGPASSWORD="$DB_PASSWORD" psql -h 127.0.0.1 -p 6432 -U "$DB_USER" pgbouncer -c "SHOW STATS;"'
+```
+
+Pools are created on first connection, so a database appears in `SHOW POOLS` only after its
+service has connected.
+
+Pool settings are `PGBOUNCER_POOL_MODE`, `PGBOUNCER_DEFAULT_POOL_SIZE` and
+`PGBOUNCER_MAX_CLIENT_CONN` in `.env`. The image writes its config only when the container is
+created, so `docker compose restart` does not apply a change; recreate the container instead:
+
+```bash
+docker compose up -d --force-recreate pgbouncer
+```
+
+Recreating `pgbouncer` drops every service's open database connections. Services reconnect on
+next use; the Java services (`order-service`, `user-service`) log HikariCP "Failed to validate
+connection" warnings once while they recover.
+
+The service `.env` files are not tracked by git. Every developer must change `DATABASE_URL` in
+their own six service `.env` files from `postgres:5432` to `pgbouncer:6432` (the same one-line
+change as in each `.env.example`). Without it the stack still works, but that service skips the
+pooler.
+
 If a container fails with "port is already allocated", another local program uses that port
-(Postgres 5432, Redis 6379, MinIO 9000 / 9001, RabbitMQ 5672 / 15672). Add a gitignored
-`docker-compose.override.yml` that remaps the host port; Compose loads it automatically.
+(Postgres 5432, PgBouncer 6432, Redis 6379, MinIO 9000 / 9001, RabbitMQ 5672 / 15672). Add a
+gitignored `docker-compose.override.yml` that remaps the host port; Compose loads it automatically.
 
 ## Seed data
 

@@ -97,9 +97,9 @@ register / login
 | `.github/workflows/ci.yml` | GitHub Actions | CI: one job per service, run only when that service's folder changed |
 
 > ✅ **All eight services are real and build** (seven backend services + `web`). Compose runs
-> **12 containers**: those eight plus `postgres`, `redis`, `minio`, `rabbitmq`. Every container
-> has a healthcheck, and the eight service containers restart by themselves when their process
-> exits (`restart: unless-stopped`).
+> **13 containers**: those eight plus `postgres`, `pgbouncer`, `redis`, `minio`, `rabbitmq`.
+> Every container has a healthcheck, and the eight service containers restart by themselves when
+> their process exits (`restart: unless-stopped`).
 
 ---
 
@@ -478,9 +478,9 @@ The backend services are not published on the host; reach them through the gatew
 > again (existing SKUs are skipped). See `infra/README.md`.
 >
 > If a container fails to start with "port is already allocated", another local program is
-> using that port (Postgres 5432, Redis 6379, MinIO 9000 / 9001, RabbitMQ 5672 / 15672). Add a
-> gitignored `infra/docker-compose.override.yml` that remaps the `ports` to a free host port
-> (Compose loads it automatically).
+> using that port (Postgres 5432, PgBouncer 6432, Redis 6379, MinIO 9000 / 9001, RabbitMQ 5672 /
+> 15672). Add a gitignored `infra/docker-compose.override.yml` that remaps the `ports`
+> to a free host port (Compose loads it automatically).
 
 ---
 

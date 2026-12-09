@@ -36,6 +36,32 @@ services:
       timeout: 5s
       retries: 5
 
+  pgbouncer:
+    # Session-mode connection pooler in front of postgres (ADR 0006). The image writes its
+    # config from env once per container — recreate it after changing these values.
+    image: edoburu/pgbouncer:v1.26.1-p0
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      LISTEN_PORT: 6432
+      AUTH_TYPE: scram-sha-256
+      ADMIN_USERS: ${POSTGRES_USER}
+      POOL_MODE: ${PGBOUNCER_POOL_MODE:-session}
+      DEFAULT_POOL_SIZE: ${PGBOUNCER_DEFAULT_POOL_SIZE:-20}
+      MAX_CLIENT_CONN: ${PGBOUNCER_MAX_CLIENT_CONN:-200}
+    ports:
+      - "6432:6432"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432 -U \"$$DB_USER\" -d pgbouncer"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   redis:
     image: redis:7-alpine
     ports:
@@ -118,7 +144,7 @@ services:
     env_file: ../user-service/.env
     restart: unless-stopped
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
     healthcheck:
       # No actuator dependency and no wget/curl in this eclipse-temurin JRE base image, so
@@ -139,7 +165,7 @@ services:
     volumes:
       - ./seed:/infra/seed:ro
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       minio:
         condition: service_healthy
@@ -163,7 +189,7 @@ services:
     # RabbitMQ (payment.create.requested), not a direct call at startup, so there's no hard
     # startup-order dependency between the two services.
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -183,7 +209,7 @@ services:
     env_file: ../payment-service/.env
     restart: unless-stopped
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
@@ -202,7 +228,7 @@ services:
     env_file: ../face-processing-service/.env
     restart: unless-stopped
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       minio:
         condition: service_healthy
@@ -218,7 +244,7 @@ services:
     env_file: ../recommendation-service/.env
     restart: unless-stopped
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
