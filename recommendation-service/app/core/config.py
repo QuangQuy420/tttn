@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     PRODUCT_SERVICE_TIMEOUT_SECONDS: float = 5.0
 
     # recommendation_db (behavior event store, see app/db/) — async URL, e.g.
-    # `postgresql+asyncpg://app:app@postgres:5432/recommendation_db`.
+    # `postgresql+asyncpg://app:app@pgbouncer:6432/recommendation_db`.
     DATABASE_URL: str
 
     # RabbitMQ behavior-events consumer (see app/repositories/behavior_event_consumer.py).

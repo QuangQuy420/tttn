@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs pending TypeORM migrations before starting the app — local dev only, single instance,
-# so no migration-lock/race-condition handling needed (see infra's docker-compose.yml: postgres
+# so no migration-lock/race-condition handling needed (see infra's docker-compose.yml: pgbouncer
 # is required healthy via `depends_on` before this container starts).
 #
 # The prod image (final stage) only ships compiled `dist/` + `node_modules` (no package.json,
