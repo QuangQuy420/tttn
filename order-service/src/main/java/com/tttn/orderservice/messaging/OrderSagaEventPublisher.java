@@ -43,7 +43,7 @@ public class OrderSagaEventPublisher {
     @Value("${app.saga.chaos-mode}")
     private SagaChaosMode chaosMode;
 
-    public void publishStockReserveRequested(
+    public void enqueueStockReserveRequested(
             UUID orderId,
             List<OrderItem> items
     ) {

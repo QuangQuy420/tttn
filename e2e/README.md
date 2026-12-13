@@ -30,6 +30,7 @@ npm run prepare-stack          # = bash scripts/prepare.sh
 
 # 4. Run everything
 npm run test:all               # = bash scripts/run-all.sh
+npm run test:all -- --headed   # open Chromium ui
 ```
 
 `scripts/run-all.sh` runs two Playwright commands and fails if either fails:

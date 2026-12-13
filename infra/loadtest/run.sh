@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the k6 load tests against the local docker compose stack and writes one JSON summary
-# per step to infra/loadtest/results/, plus results/summary.txt (one line per step).
+# per step to infra/loadtest/results-local/ (git-ignored), plus results-local/summary.txt (one
+# line per step). The committed infra/loadtest/results/ is left untouched.
 #
 #   infra/loadtest/run.sh            # recommendations: 1/10/25/50 VUs, face analysis: 1/5/10 VUs
 #   DURATION=60s infra/loadtest/run.sh
@@ -19,8 +20,11 @@ REPO="$(dirname "$INFRA")"
 API="${K6_API_URL:-http://localhost:8080}"
 DURATION="${DURATION:-30s}"
 MODE="${MODE:-warm}"
-OUT="$HERE/results"
+# results/ holds the committed 2026-11-28 run used in the test report and is never written here.
+# New runs go to results-local/ (git-ignored); each run overwrites the files of the one before.
+OUT="$HERE/results-local"
 mkdir -p "$OUT"
+
 case "$MODE" in
   warm)
     # `-` not `:-`: an empty list (FACE_VUS="") skips that loop instead of using the default.
