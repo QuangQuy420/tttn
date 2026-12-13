@@ -180,7 +180,7 @@ class OrderServiceCheckoutTest {
 
             Order savedOrder = orderCaptor.getValue();
 
-            verify(orderSagaEventPublisher).publishStockReserveRequested(
+            verify(orderSagaEventPublisher).enqueueStockReserveRequested(
                     savedOrder.getId(),
                     savedOrder.getItems()
             );
@@ -603,7 +603,7 @@ class OrderServiceCheckoutTest {
             ArgumentCaptor<List<OrderItem>> itemsCaptor =
                     ArgumentCaptor.forClass(List.class);
 
-            verify(orderSagaEventPublisher).publishStockReserveRequested(
+            verify(orderSagaEventPublisher).enqueueStockReserveRequested(
                     isNull(),
                     itemsCaptor.capture()
             );
@@ -963,7 +963,7 @@ class OrderServiceCheckoutTest {
 
             // The stock reserve event is still produced (now via the outbox) in the same call.
             verify(orderSagaEventPublisher)
-                    .publishStockReserveRequested(eq(orderId), anyList());
+                    .enqueueStockReserveRequested(eq(orderId), anyList());
         }
 
         @Test

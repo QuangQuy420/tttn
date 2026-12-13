@@ -18,12 +18,16 @@ MODE=cold infra/loadtest/run.sh        # cold catalog cache, recommendations onl
 
 Needs `docker`, `curl`, `jq`, and `e2e/fixtures/face.png` (the face-analysis upload).
 
+`run.sh` writes to `results-local/` (git-ignored; each run overwrites the one before). `results/`
+is the committed run of 2026-11-28 used in `infra/docs/test-report.md`; `run.sh` never changes it.
+
 What `run.sh` does:
 
 1. Restarts `api-gateway` with the overlay `docker-compose.loadtest.yml`.
 2. Registers a fresh user `k6u<timestamp>` and logs in (the token is used by `for-you` and `analyze`).
-3. Runs each VU level for `DURATION`; each step writes `results/<script>-<N>vu[-cold].json`
-   (full k6 summary) and one line in `results/summary.txt`.
+3. Runs each VU level for `DURATION`; each step writes
+   `results-local/<script>-<N>vu[-cold].json` (full k6 summary) and one line in
+   `results-local/summary.txt`.
 4. On exit (also on error or Ctrl-C) restores the gateway with `docker compose up -d --wait api-gateway`,
    which drops the overlay.
 
@@ -62,7 +66,7 @@ recommendation-service keeps the whole catalog in Redis under `rec:catalog:v1` (
 product events). A normal (warm) run reads it from Redis. `MODE=cold` deletes the key and restarts
 `recommendation-service` right before the step, so the first requests must load the catalog from
 product-service again. Only the first seconds of the step are cold, so compare `max` and the first
-requests, not only p95. Results: `results/recommendations-10vu-cold.json` and a
+requests, not only p95. Results: `results-local/recommendations-10vu-cold.json` and a
 `recommendations-10vu-cold:` line appended to `summary.txt` (cold mode does not clear the file).
 
 ## Limits of these numbers

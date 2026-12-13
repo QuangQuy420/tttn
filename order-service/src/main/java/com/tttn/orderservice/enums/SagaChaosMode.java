@@ -15,7 +15,7 @@ public enum SagaChaosMode {
     NONE,
 
     /**
-     * {@code OrderSagaEventPublisher.publishStockReserveRequested} silently skips the actual
+     * {@code OrderSagaEventPublisher.enqueueStockReserveRequested} silently skips the actual
      * publish (pretends it succeeded) — the order stays {@code PENDING} forever with no
      * {@code stock.reserved}/{@code stock.reserve.rejected} reply ever coming, so
      * {@code SagaReconciliationJob} picks it up as stuck and keeps resending (also silently

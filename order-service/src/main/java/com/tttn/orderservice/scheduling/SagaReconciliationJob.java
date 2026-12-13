@@ -170,7 +170,7 @@ public class SagaReconciliationJob {
     private boolean resendStuckOrderEvent(Order order) {
         try {
             switch (order.getStatus()) {
-                case PENDING -> orderSagaEventPublisher.publishStockReserveRequested(
+                case PENDING -> orderSagaEventPublisher.enqueueStockReserveRequested(
                         order.getId(),
                         order.getItems()
                 );

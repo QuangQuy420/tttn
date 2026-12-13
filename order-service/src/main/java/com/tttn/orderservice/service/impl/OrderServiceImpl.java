@@ -259,6 +259,8 @@ public class OrderServiceImpl implements OrderService {
 
         order.addStatusHistory(history);
 
+        // Outbox step 1/3: save the order (status PENDING). It is written inside this method's
+        // @Transactional, so it only becomes visible when the whole method commits.
         Order savedOrder = orderRepository.save(order);
 
         orderSagaLogService.log(
@@ -272,7 +274,10 @@ public class OrderServiceImpl implements OrderService {
                 null
         );
 
-        orderSagaEventPublisher.publishStockReserveRequested(
+        // Outbox step 2/3: write the "stock.reserve.requested" message as a PENDING row in
+        // outbox_events, in the same transaction as the order. Nothing is sent to RabbitMQ here —
+        // OutboxRelay publishes the row later (about 1s), after this transaction commits.
+        orderSagaEventPublisher.enqueueStockReserveRequested(
                 savedOrder.getId(),
                 savedOrder.getItems()
         );
@@ -298,10 +303,14 @@ public class OrderServiceImpl implements OrderService {
                 null
         );
 
+        // Outbox step 3/3: store the Idempotency-Key with the response snapshot, still in the same
+        // transaction. If a concurrent request with the same key already won, the UNIQUE index
+        // fails here and this whole transaction rolls back: order, saga logs and outbox row.
         if (idempotencyKey != null) {
             saveIdempotencyKey(userId, idempotencyKey, requestHash, response);
         }
 
+        // Returning normally commits the order, the outbox row and the key together.
         return response;
     }
 

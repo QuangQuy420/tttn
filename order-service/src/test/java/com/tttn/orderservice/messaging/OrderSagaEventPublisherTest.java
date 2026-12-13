@@ -53,8 +53,8 @@ class OrderSagaEventPublisherTest {
 
     @Test
     @DisplayName("stock.reserve.requested được ghi vào outbox, không gửi thẳng RabbitMQ")
-    void publishStockReserveRequested_ShouldEnqueueOutboxRow() {
-        publisher.publishStockReserveRequested(orderId, items);
+    void enqueueStockReserveRequested_ShouldEnqueueOutboxRow() {
+        publisher.enqueueStockReserveRequested(orderId, items);
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
         verify(outboxService).enqueue(
@@ -118,10 +118,10 @@ class OrderSagaEventPublisherTest {
 
     @Test
     @DisplayName("SAGA_CHAOS_MODE=STUCK_STOCK_RESERVE → không ghi outbox cho stock.reserve.requested")
-    void publishStockReserveRequested_WhenChaosStuckStockReserve_ShouldNotEnqueue() {
+    void enqueueStockReserveRequested_WhenChaosStuckStockReserve_ShouldNotEnqueue() {
         ReflectionTestUtils.setField(publisher, "chaosMode", SagaChaosMode.STUCK_STOCK_RESERVE);
 
-        publisher.publishStockReserveRequested(orderId, items);
+        publisher.enqueueStockReserveRequested(orderId, items);
 
         verifyNoInteractions(outboxService);
     }

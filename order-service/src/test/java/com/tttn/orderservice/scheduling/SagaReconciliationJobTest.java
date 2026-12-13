@@ -109,7 +109,7 @@ class SagaReconciliationJobTest {
         job.reconcile();
 
         verify(orderSagaEventPublisher)
-                .publishStockReserveRequested(order.getId(), order.getItems());
+                .enqueueStockReserveRequested(order.getId(), order.getItems());
         assertEquals(1, order.getReconciliationAttempts());
     }
 
