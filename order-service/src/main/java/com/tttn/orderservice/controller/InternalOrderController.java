@@ -22,6 +22,12 @@ public class InternalOrderController {
 
     private final OrderService orderService;
 
+    /**
+     * {@code GET /internal/v1/users/{userId}/purchased-products/{productId}} — has the user bought
+     * this product? Internal only ({@code X-Internal-Key}); product-service calls it before a
+     * review. Reads {@code order_items} of orders in CONFIRMED, PROCESSING, SHIPPING, DELIVERED
+     * or COMPLETED status.
+     */
     @GetMapping("/users/{userId}/purchased-products/{productId}")
     public ResponseEntity<ApiResponse<PurchasedProductResponse>> hasPurchased(
             @PathVariable UUID userId,

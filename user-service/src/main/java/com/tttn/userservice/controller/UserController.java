@@ -35,6 +35,11 @@ public class UserController {
     private final PermissionService permissionService;
     private final AuthTokenResolver authTokenResolver;
 
+    /**
+     * {@code GET /api/v1/users} — lists all users with their role names, newest first, one page.
+     * Access: {@code Authorization} JWT with permission {@code user:manage-roles}, checked in
+     * this service. Reads {@code users} and {@code user_roles}.
+     */
     @GetMapping
     public ResponseEntity<ApiResponse<List<UserResponse>>> listUsers(
             @RequestHeader(
@@ -54,6 +59,11 @@ public class UserController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/users/me} — returns the caller's account, profile, roles and permissions.
+     * Access: {@code Authorization} JWT; the user id comes from the token.
+     * Reads {@code users}, {@code profiles} and the caller's roles and their permissions.
+     */
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<ProfileResponse>> getProfile(
             @RequestHeader(
@@ -71,6 +81,11 @@ public class UserController {
         );
     }
 
+    /**
+     * {@code PUT /api/v1/users/me} — updates the caller's profile.
+     * Access: {@code Authorization} JWT; the user id comes from the token. Writes {@code profiles}.
+     * Only fields sent in the body change; a blank phone, avatar URL or address clears it.
+     */
     @PutMapping("/me")
     public ResponseEntity<ApiResponse<ProfileResponse>> updateProfile(
             @RequestHeader(
@@ -89,6 +104,12 @@ public class UserController {
         );
     }
 
+    /**
+     * {@code PUT /api/v1/users/change-password} — changes the caller's password.
+     * Access: {@code Authorization} JWT. The current password must match; the new one must differ.
+     * Writes the new password hash to {@code users}. Side effect: sets
+     * {@code users.tokens_valid_after}, so all old JWTs stop working, even the caller's own.
+     */
     @PutMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @RequestHeader(

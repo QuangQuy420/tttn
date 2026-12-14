@@ -15,6 +15,11 @@ import { RecommendationProxyService } from '../services/recommendation-proxy.ser
 export class RecommendationsController {
   constructor(private readonly recommendationProxyService: RecommendationProxyService) {}
 
+  /**
+   * `GET /api/recommendations/for-you` — returns product picks for the signed-in
+   * user.
+   * Access: signed-in (`JwtGuard`). Calls: recommendation-service with `X-User-Id`.
+   */
   @Get('for-you')
   @UseGuards(JwtGuard)
   forYou(
@@ -24,6 +29,11 @@ export class RecommendationsController {
     return this.recommendationProxyService.forYou(request.user.userId, query);
   }
 
+  /**
+   * `POST /api/recommendations` — returns ranked products for the request body.
+   * Access: public; optional JWT. `X-User-Id` is sent only for a valid token.
+   * Calls: recommendation-service (`/recommend`).
+   */
   @Post()
   @UseGuards(OptionalJwtGuard)
   recommend(

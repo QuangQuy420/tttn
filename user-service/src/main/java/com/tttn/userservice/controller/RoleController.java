@@ -38,6 +38,11 @@ public class RoleController {
     private final PermissionService permissionService;
     private final AuthTokenResolver authTokenResolver;
 
+    /**
+     * {@code GET /api/v1/roles} — lists roles with their permissions, sorted by name, one page.
+     * Access: {@code Authorization} JWT and permission {@code role:manage}, checked here.
+     * Reads {@code roles} and {@code role_permissions}.
+     */
     @GetMapping("/api/v1/roles")
     public ResponseEntity<ApiResponse<List<RoleResponse>>> listRoles(
             @RequestHeader(
@@ -57,6 +62,12 @@ public class RoleController {
         );
     }
 
+    /**
+     * {@code POST /api/v1/roles} — creates a role with a set of permissions (201).
+     * Access: {@code Authorization} JWT and permission {@code role:manage}, checked here.
+     * Writes {@code roles} and {@code role_permissions}. 409 when the name is taken; every
+     * permission id must exist.
+     */
     @PostMapping("/api/v1/roles")
     public ResponseEntity<ApiResponse<RoleResponse>> createRole(
             @RequestHeader(
@@ -75,6 +86,12 @@ public class RoleController {
                 ));
     }
 
+    /**
+     * {@code PUT /api/v1/roles/{roleId}} — replaces a role's name, description and permissions.
+     * Access: {@code Authorization} JWT and permission {@code role:manage}, checked here.
+     * Writes {@code roles} and {@code role_permissions}. {@code ADMIN} and {@code CUSTOMER} cannot
+     * be renamed, and {@code ADMIN} must keep {@code role:manage} and {@code user:manage-roles}.
+     */
     @PutMapping("/api/v1/roles/{roleId}")
     public ResponseEntity<ApiResponse<RoleResponse>> updateRole(
             @RequestHeader(
@@ -94,6 +111,12 @@ public class RoleController {
         );
     }
 
+    /**
+     * {@code DELETE /api/v1/roles/{roleId}} — deletes a role.
+     * Access: {@code Authorization} JWT and permission {@code role:manage}, checked here.
+     * Writes {@code roles}. {@code ADMIN} and {@code CUSTOMER} cannot be deleted, and a role
+     * that any user still holds ({@code user_roles}) cannot be deleted.
+     */
     @DeleteMapping("/api/v1/roles/{roleId}")
     public ResponseEntity<ApiResponse<Void>> deleteRole(
             @RequestHeader(
@@ -114,6 +137,11 @@ public class RoleController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/permissions} — lists all permissions, sorted by code, one page at a time.
+     * Access: {@code Authorization} JWT and permission {@code role:manage}, checked here.
+     * Reads {@code permissions}.
+     */
     @GetMapping("/api/v1/permissions")
     public ResponseEntity<ApiResponse<List<PermissionResponse>>> listPermissions(
             @RequestHeader(

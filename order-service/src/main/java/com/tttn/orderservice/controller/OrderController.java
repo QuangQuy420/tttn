@@ -24,6 +24,12 @@ public class OrderController {
     private final OrderService orderService;
     private final CheckoutIdempotencyService checkoutIdempotencyService;
 
+    /**
+     * {@code POST /api/v1/users/{userId}/checkout} — makes a PENDING order from chosen cart items.
+     * Called by the gateway. Checks price and stock with product-service; 409 when they changed.
+     * Writes {@code orders}, {@code order_items}, {@code order_saga_logs} and
+     * {@code checkout_idempotency_keys}, plus a {@code stock.reserve.requested} outbox row.
+     */
     // Optional Idempotency-Key header: a retry with the same key replays the first response
     // (same 201 status) with "Idempotent-Replayed: true" instead of creating a second order.
     @PostMapping("/users/{userId}/checkout")
@@ -48,6 +54,10 @@ public class OrderController {
         return builder.body(ApiResponse.ok(result.response()));
     }
 
+    /**
+     * {@code GET /api/v1/users/{userId}/orders} — lists one user's orders, newest first.
+     * Called by the gateway. Reads {@code orders}; optional {@code status} filter, paged.
+     */
     @GetMapping("/users/{userId}/orders")
     public ResponseEntity<ApiResponse<List<OrderSummaryResponse>>>
     getOrders(
@@ -71,6 +81,10 @@ public class OrderController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/users/{userId}/orders/{orderId}} — returns one order of this user.
+     * Called by the gateway. Reads {@code orders}; 404 when the order is not this user's.
+     */
     @GetMapping("/users/{userId}/orders/{orderId}")
     public ResponseEntity<ApiResponse<OrderResponse>> getOrderDetail(
             @PathVariable UUID userId,
@@ -86,6 +100,12 @@ public class OrderController {
         );
     }
 
+    /**
+     * {@code POST /api/v1/users/{userId}/orders/{orderId}/cancel} — the user cancels their order.
+     * Called by the gateway. Only PENDING, AWAITING_PAYMENT or CONFIRMED orders; adds a status
+     * history row. Side effect: writes {@code outbox_events} and {@code order_saga_logs} rows —
+     * a stock release for an unpaid order, or a refund + restock for a CONFIRMED (paid) order.
+     */
     @PostMapping("/users/{userId}/orders/{orderId}/cancel")
     public ResponseEntity<ApiResponse<OrderResponse>> cancelOrder(
             @PathVariable UUID userId,
@@ -103,6 +123,12 @@ public class OrderController {
         );
     }
 
+    /**
+     * {@code PATCH /api/v1/admin/orders/{orderId}/status} — an admin sets a new order status.
+     * Called by the gateway, which checks {@code order:manage}; {@code X-User-Id} is the admin.
+     * Only allowed transitions; adds a status history row. CANCELLED follows the user cancel path
+     * (stock release, or refund + restock via {@code outbox_events} and {@code order_saga_logs}).
+     */
     @PatchMapping("/admin/orders/{orderId}/status")
     public ResponseEntity<ApiResponse<OrderResponse>> updateStatus(
             @PathVariable UUID orderId,
@@ -122,6 +148,11 @@ public class OrderController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/admin/orders} — lists all orders, newest first.
+     * Called by the gateway, which checks {@code order:manage}. Reads {@code orders}; optional
+     * {@code status} filter, paged.
+     */
     @GetMapping("/admin/orders")
     public ResponseEntity<ApiResponse<List<OrderSummaryResponse>>>
     getAllOrders(
@@ -143,6 +174,10 @@ public class OrderController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/admin/orders/summary} — the total order count and the count per status.
+     * Called by the gateway, which checks {@code order:manage}. Reads {@code orders}.
+     */
     @GetMapping("/admin/orders/summary")
     public ResponseEntity<ApiResponse<AdminOrderSummaryResponse>> getOrdersSummary() {
         return ResponseEntity.ok(
@@ -150,6 +185,11 @@ public class OrderController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/admin/orders/{orderId}} — returns any order by id.
+     * Called by the gateway, which checks {@code order:manage}. Reads {@code orders}; 404 when
+     * missing.
+     */
     @GetMapping("/admin/orders/{orderId}")
     public ResponseEntity<ApiResponse<OrderResponse>> getOrderDetailForAdmin(
             @PathVariable UUID orderId

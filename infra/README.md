@@ -67,6 +67,19 @@ docker compose down -v                          # remove everything, including P
 
 After `down -v`, the next `up` creates the databases again; run the seed command again.
 
+More ways to read the logs (run from `infra/`):
+
+```bash
+docker compose logs --tail 100 api-gateway        # last 100 lines of one service
+docker compose logs --since 10m order-service     # only the last 10 minutes
+docker compose logs -f api-gateway order-service  # follow several services at once
+docker compose logs --no-color | grep <request-id>   # every line of one request, in all services
+```
+
+`<request-id>` is the `X-Request-Id` response header of the request (browser DevTools → Network).
+Services only print to stdout; Docker keeps the lines per container, so they are lost when the
+container is removed (`down`, or a rebuild that recreates it).
+
 ## Demo checklist
 
 Before the demo:

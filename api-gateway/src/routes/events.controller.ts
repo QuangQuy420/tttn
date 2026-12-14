@@ -31,6 +31,12 @@ const MAX_PAST_AGE_MS = 24 * 60 * 60 * 1000;
 export class EventsController {
   constructor(private readonly publisher: BehaviorEventPublisherService) {}
 
+  /**
+   * `POST /api/events` — takes a batch of VIEW / TRY_ON events. Returns 202.
+   * Access: public; optional JWT, on the `events` rate-limit tier. Guests get
+   * `{ accepted: 0 }`. Side effect: publishes each event of a signed-in user to the
+   * RabbitMQ `behavior-events` exchange (best effort, errors are only logged).
+   */
   @Post()
   @HttpCode(202)
   @RateLimitTier('events')

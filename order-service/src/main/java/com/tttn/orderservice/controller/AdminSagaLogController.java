@@ -31,6 +31,11 @@ public class AdminSagaLogController {
 
     private final OrderSagaLogService orderSagaLogService;
 
+    /**
+     * {@code GET /api/v1/admin/saga-logs/days} — lists the days that have saga logs, paged.
+     * Called by the gateway, which checks {@code order:manage}. Reads {@code order_saga_logs};
+     * each day has its log count and a flag for any WARN entry.
+     */
     @GetMapping("/days")
     public ResponseEntity<ApiResponse<List<SagaLogDayResponse>>> getLogDays(
             @RequestParam(defaultValue = "1")
@@ -43,6 +48,11 @@ public class AdminSagaLogController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/admin/saga-logs/days/{date}} — one summary per order logged that day.
+     * Called by the gateway, which checks {@code order:manage}. Reads {@code order_saga_logs};
+     * paged, the most recently active order first. 400 for a bad date.
+     */
     @GetMapping("/days/{date}")
     public ResponseEntity<ApiResponse<List<OrderLogSummaryResponse>>> getOrdersForDay(
             // A malformed date fails conversion → MethodArgumentTypeMismatchException → 400.
@@ -63,6 +73,11 @@ public class AdminSagaLogController {
         );
     }
 
+    /**
+     * {@code GET /api/v1/admin/saga-logs/orders/{orderId}} — all saga log entries of one order.
+     * Called by the gateway, which checks {@code order:manage}. Reads {@code order_saga_logs};
+     * paged, oldest first.
+     */
     @GetMapping("/orders/{orderId}")
     public ResponseEntity<ApiResponse<List<OrderSagaLogResponse>>> getOrderLogs(
             @PathVariable UUID orderId,

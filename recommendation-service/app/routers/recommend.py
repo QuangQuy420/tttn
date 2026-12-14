@@ -67,6 +67,7 @@ def _optional_user_id(x_user_id: str | None) -> uuid.UUID | None:
 
 @router.get("/health")
 async def health() -> dict:
+    """`GET /health` — liveness check; always returns `{"status": "ok"}`."""
     return {"status": "ok"}
 
 
@@ -122,6 +123,10 @@ async def recommend(
     x_user_id: str | None = Header(default=None),
     service: RecommendationService = Depends(get_recommendation_service),
 ) -> ApiResponse[list[RecommendedProductDto]]:
+    """`POST /recommend` — ranks the catalog for the face shape in the body, with filters
+    and paging. Access: anonymous allowed; a valid `X-User-Id` UUID adds personal ranking.
+    Reads: product catalog via Redis `rec:catalog:v1` (product-service on a miss) and
+    `interactions`. 504 / 503 when product-service times out or is down."""
     try:
         return await service.recommend(request, user_id=_optional_user_id(x_user_id))
     except ProductServiceTimeoutError as exc:
@@ -141,6 +146,10 @@ async def for_you(
     x_user_id: str | None = Header(default=None),
     service: RecommendationService = Depends(get_recommendation_service),
 ) -> ApiResponse[ForYouResponse]:
+    """`GET /recommendations/for-you` — top picks for one signed-in user, minus bought items.
+    Access: gateway sets `X-User-Id` (400 if not a UUID). Reads: catalog via Redis
+    `rec:catalog:v1`, `interactions`, face analysis from face-processing-service.
+    Side effect: writes a `recommendation_impressions` row."""
     user_id = _require_user_id(x_user_id)
     try:
         return await service.for_you(user_id, limit, faceAnalysisId)

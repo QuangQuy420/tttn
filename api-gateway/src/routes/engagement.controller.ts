@@ -40,6 +40,11 @@ const STATUS_KEYS = ['includeAllStatuses'];
 export class WishlistController {
   constructor(private readonly engagementProxyService: EngagementProxyService) {}
 
+  /**
+   * `GET /api/wishlist` — lists the signed-in user's wishlist, page by page.
+   * Access: signed-in (`JwtGuard`). Calls: product-service with `X-User-Id`.
+   * Only `page` and `limit` are passed on.
+   */
   @Get()
   @UseGuards(JwtGuard)
   findAll(
@@ -52,12 +57,21 @@ export class WishlistController {
     );
   }
 
+  /**
+   * `GET /api/wishlist/product-ids` — returns the product ids in the caller's
+   * wishlist.
+   * Access: signed-in (`JwtGuard`). Calls: product-service with `X-User-Id`.
+   */
   @Get('product-ids')
   @UseGuards(JwtGuard)
   productIds(@Req() request: AuthenticatedRequest): Promise<unknown> {
     return this.engagementProxyService.getWishlistProductIds(request.user);
   }
 
+  /**
+   * `POST /api/wishlist/:productId` — adds a product to the caller's wishlist.
+   * Access: signed-in (`JwtGuard`). Calls: product-service with `X-User-Id`.
+   */
   @Post(':productId')
   @UseGuards(JwtGuard)
   add(
@@ -67,6 +81,11 @@ export class WishlistController {
     return this.engagementProxyService.addToWishlist(request.user, productId);
   }
 
+  /**
+   * `DELETE /api/wishlist/:productId` — removes a product from the caller's
+   * wishlist. Returns 204.
+   * Access: signed-in (`JwtGuard`). Calls: product-service with `X-User-Id`.
+   */
   @Delete(':productId')
   @UseGuards(JwtGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -94,6 +113,12 @@ export class ProductReviewsController {
     private readonly permissionsCacheService: PermissionsCacheService,
   ) {}
 
+  /**
+   * `GET /api/products/:id/reviews/summary` — returns the review summary of a
+   * product.
+   * Access: public; optional JWT (`OptionalJwtGuard`). Calls: product-service.
+   * `includeAllStatuses` is passed on only for a caller with `product:manage`.
+   */
   @Get('summary')
   @UseGuards(OptionalJwtGuard)
   async summary(
@@ -107,6 +132,12 @@ export class ProductReviewsController {
     );
   }
 
+  /**
+   * `GET /api/products/:id/reviews` — lists the reviews of a product, page by page.
+   * Access: public; optional JWT (`OptionalJwtGuard`). Calls: product-service.
+   * Passes on `page` and `limit`, and `includeAllStatuses` only for a caller with
+   * `product:manage`.
+   */
   @Get()
   @UseGuards(OptionalJwtGuard)
   async findAll(
@@ -120,6 +151,11 @@ export class ProductReviewsController {
     });
   }
 
+  /**
+   * `GET /api/products/:id/reviews/mine` — returns the caller's own review of a
+   * product.
+   * Access: signed-in (`JwtGuard`). Calls: product-service with `X-User-Id`.
+   */
   @Get('mine')
   @UseGuards(JwtGuard)
   findMine(
@@ -129,6 +165,11 @@ export class ProductReviewsController {
     return this.engagementProxyService.getMyReview(request.user, id);
   }
 
+  /**
+   * `POST /api/products/:id/reviews` — creates the caller's review of a product.
+   * Access: signed-in (`JwtGuard`).
+   * Calls: product-service with `X-User-Id` and `X-User-Name`.
+   */
   @Post()
   @UseGuards(JwtGuard)
   create(
@@ -139,6 +180,10 @@ export class ProductReviewsController {
     return this.engagementProxyService.createReview(request.user, id, body);
   }
 
+  /**
+   * `PATCH /api/products/:id/reviews/mine` — updates the caller's own review.
+   * Access: signed-in (`JwtGuard`). Calls: product-service with `X-User-Id`.
+   */
   @Patch('mine')
   @UseGuards(JwtGuard)
   updateMine(
@@ -149,6 +194,10 @@ export class ProductReviewsController {
     return this.engagementProxyService.updateMyReview(request.user, id, body);
   }
 
+  /**
+   * `DELETE /api/products/:id/reviews/mine` — deletes the caller's own review.
+   * Access: signed-in (`JwtGuard`). Calls: product-service with `X-User-Id`. Returns 204.
+   */
   @Delete('mine')
   @UseGuards(JwtGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -182,6 +231,11 @@ export class ProductReviewsController {
 export class AdminReviewsController {
   constructor(private readonly engagementProxyService: EngagementProxyService) {}
 
+  /**
+   * `GET /api/admin/reviews` — lists reviews for moderation.
+   * Access: permission `product:manage`. Calls: product-service.
+   * Only `page`, `limit` and `status` are passed on.
+   */
   @Get()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -191,6 +245,10 @@ export class AdminReviewsController {
     );
   }
 
+  /**
+   * `PATCH /api/admin/reviews/:reviewId/status` — changes the status of a review.
+   * Access: permission `product:manage`. Calls: product-service.
+   */
   @Patch(':reviewId/status')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')

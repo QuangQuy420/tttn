@@ -8,6 +8,7 @@ import { SkipEnvelope } from '../common/skip-envelope.decorator';
 @Controller('health')
 @SkipEnvelope()
 export class HealthController {
+  /** `GET /health` — returns `{ status: 'ok' }`; no auth, no DB check. */
   @Get()
   check(): { status: 'ok' } {
     return { status: 'ok' };

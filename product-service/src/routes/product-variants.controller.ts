@@ -23,6 +23,12 @@ import { UpdateVariantDto } from './dto/update-variant.dto';
 export class ProductVariantsController {
   constructor(private readonly variantsService: ProductVariantsService) {}
 
+  /**
+   * `POST /products/:productId/variants` — adds a color/size variant with its stock.
+   * Access: the gateway requires `product:manage`. Writes `ps_product_variants`.
+   * 404 for an unknown product, 409 for a duplicate color + size.
+   * Side effect: publishes `product.updated` on `product-events`.
+   */
   @Post()
   create(
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -31,6 +37,12 @@ export class ProductVariantsController {
     return this.variantsService.create(productId, dto);
   }
 
+  /**
+   * `PATCH /products/:productId/variants/:variantId` — changes a variant and/or its
+   * available stock. Access: the gateway requires `product:manage`.
+   * Writes `ps_product_variants`. 404 when the variant is not on this product.
+   * Side effect: publishes `product.updated` on `product-events`.
+   */
   @Patch(':variantId')
   update(
     @Param('productId', ParseUUIDPipe) productId: string,
@@ -40,6 +52,11 @@ export class ProductVariantsController {
     return this.variantsService.update(productId, variantId, dto);
   }
 
+  /**
+   * `DELETE /products/:productId/variants/:variantId` — soft-deletes a variant.
+   * Access: the gateway requires `product:manage`. 409 while an order holds its stock.
+   * Side effect: publishes `product.updated` on `product-events`.
+   */
   @Delete(':variantId')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(

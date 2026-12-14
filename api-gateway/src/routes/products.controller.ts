@@ -50,6 +50,12 @@ export class ProductsController {
     private readonly permissionsCacheService: PermissionsCacheService,
   ) {}
 
+  /**
+   * `GET /api/products` — lists products; the query string is passed on.
+   * Access: public; optional JWT (`OptionalJwtGuard`). Calls: product-service.
+   * `status` and `includeAllStatuses` are passed on only for a caller with
+   * `product:manage`; for anyone else they are dropped.
+   */
   @Get()
   @UseGuards(OptionalJwtGuard)
   async findAll(
@@ -67,6 +73,11 @@ export class ProductsController {
     });
   }
 
+  /**
+   * `GET /api/products/slug/:slug` — returns one product by its slug.
+   * Access: public; optional JWT (`OptionalJwtGuard`). Calls: product-service.
+   * `includeAllStatuses` is passed on only for a caller with `product:manage`.
+   */
   // Declared before `:id` so the literal route's precedence is explicit.
   @Get('slug/:slug')
   @UseGuards(OptionalJwtGuard)
@@ -81,6 +92,11 @@ export class ProductsController {
     );
   }
 
+  /**
+   * `GET /api/products/:id` — returns one product by id.
+   * Access: public; optional JWT (`OptionalJwtGuard`). Calls: product-service.
+   * `includeAllStatuses` is passed on only for a caller with `product:manage`.
+   */
   @Get(':id')
   @UseGuards(OptionalJwtGuard)
   async findOne(
@@ -94,6 +110,10 @@ export class ProductsController {
     );
   }
 
+  /**
+   * `POST /api/products` — creates a product.
+   * Access: permission `product:manage`. Calls: product-service.
+   */
   @Post()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -101,6 +121,10 @@ export class ProductsController {
     return this.productsProxyService.createProduct(body);
   }
 
+  /**
+   * `PATCH /api/products/:id` — updates a product.
+   * Access: permission `product:manage`. Calls: product-service.
+   */
   @Patch(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -111,6 +135,10 @@ export class ProductsController {
     return this.productsProxyService.updateProduct(id, body);
   }
 
+  /**
+   * `DELETE /api/products/:id` — deletes a product. Returns 204.
+   * Access: permission `product:manage`. Calls: product-service.
+   */
   @Delete(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -119,6 +147,10 @@ export class ProductsController {
     return this.productsProxyService.deleteProduct(id);
   }
 
+  /**
+   * `POST /api/products/:id/variants` — adds a variant to a product.
+   * Access: permission `product:manage`. Calls: product-service.
+   */
   @Post(':id/variants')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -129,6 +161,10 @@ export class ProductsController {
     return this.productsProxyService.createVariant(id, body);
   }
 
+  /**
+   * `PATCH /api/products/:id/variants/:variantId` — updates one variant.
+   * Access: permission `product:manage`. Calls: product-service.
+   */
   @Patch(':id/variants/:variantId')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -140,6 +176,10 @@ export class ProductsController {
     return this.productsProxyService.updateVariant(id, variantId, body);
   }
 
+  /**
+   * `DELETE /api/products/:id/variants/:variantId` — deletes one variant.
+   * Access: permission `product:manage`. Calls: product-service. Returns 204.
+   */
   @Delete(':id/variants/:variantId')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -151,6 +191,12 @@ export class ProductsController {
     return this.productsProxyService.deleteVariant(id, variantId);
   }
 
+  /**
+   * `POST /api/products/:id/images` — uploads one image for a product.
+   * Access: permission `product:manage`. Calls: product-service.
+   * Takes a multipart `file` (max 5 MB) and optional `variantId` and `kind`,
+   * and forwards them to product-service as multipart.
+   */
   @Post(':id/images')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -169,6 +215,11 @@ export class ProductsController {
     );
   }
 
+  /**
+   * `PATCH /api/products/:id/images/:imageId` — makes this image the thumbnail.
+   * Access: permission `product:manage`.
+   * Calls: product-service with `{ isThumbnail: true }`.
+   */
   @Patch(':id/images/:imageId')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -179,6 +230,10 @@ export class ProductsController {
     return this.productsProxyService.setProductImageThumbnail(id, imageId);
   }
 
+  /**
+   * `DELETE /api/products/:id/images/:imageId` — deletes a product image.
+   * Access: permission `product:manage`. Calls: product-service. Returns 204.
+   */
   @Delete(':id/images/:imageId')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('product:manage')
@@ -209,11 +264,19 @@ export class ProductsController {
 export class CategoriesController {
   constructor(private readonly productsProxyService: ProductsProxyService) {}
 
+  /**
+   * `GET /api/categories` — lists categories; the query string is passed on.
+   * Access: public. Calls: product-service.
+   */
   @Get()
   findAll(@Query() query: Record<string, unknown>): Promise<unknown> {
     return this.productsProxyService.getCategories(query);
   }
 
+  /**
+   * `POST /api/categories` — creates a category.
+   * Access: permission `catalog:manage`. Calls: product-service.
+   */
   @Post()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('catalog:manage')
@@ -221,6 +284,10 @@ export class CategoriesController {
     return this.productsProxyService.createCategory(body);
   }
 
+  /**
+   * `PATCH /api/categories/:id` — updates a category.
+   * Access: permission `catalog:manage`. Calls: product-service.
+   */
   @Patch(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('catalog:manage')
@@ -231,6 +298,10 @@ export class CategoriesController {
     return this.productsProxyService.updateCategory(id, body);
   }
 
+  /**
+   * `DELETE /api/categories/:id` — deletes a category. Returns 204.
+   * Access: permission `catalog:manage`. Calls: product-service.
+   */
   @Delete(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('catalog:manage')
@@ -244,11 +315,19 @@ export class CategoriesController {
 export class BrandsController {
   constructor(private readonly productsProxyService: ProductsProxyService) {}
 
+  /**
+   * `GET /api/brands` — lists brands; the query string is passed on.
+   * Access: public. Calls: product-service.
+   */
   @Get()
   findAll(@Query() query: Record<string, unknown>): Promise<unknown> {
     return this.productsProxyService.getBrands(query);
   }
 
+  /**
+   * `POST /api/brands` — creates a brand.
+   * Access: permission `catalog:manage`. Calls: product-service.
+   */
   @Post()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('catalog:manage')
@@ -256,6 +335,10 @@ export class BrandsController {
     return this.productsProxyService.createBrand(body);
   }
 
+  /**
+   * `PATCH /api/brands/:id` — updates a brand.
+   * Access: permission `catalog:manage`. Calls: product-service.
+   */
   @Patch(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('catalog:manage')
@@ -266,6 +349,10 @@ export class BrandsController {
     return this.productsProxyService.updateBrand(id, body);
   }
 
+  /**
+   * `DELETE /api/brands/:id` — deletes a brand. Returns 204.
+   * Access: permission `catalog:manage`. Calls: product-service.
+   */
   @Delete(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('catalog:manage')
