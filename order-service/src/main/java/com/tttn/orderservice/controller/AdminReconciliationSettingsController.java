@@ -29,11 +29,22 @@ public class AdminReconciliationSettingsController {
 
     private final ReconciliationSettingsService reconciliationSettingsService;
 
+    /**
+     * {@code GET /api/v1/admin/saga-settings} — returns the saga reconciliation job settings.
+     * Called by the gateway, which checks {@code saga-settings:manage}. Reads
+     * {@code reconciliation_settings}; 404 when no row exists.
+     */
     @GetMapping
     public ResponseEntity<ApiResponse<ReconciliationSettingsResponse>> getSettings() {
         return ResponseEntity.ok(ApiResponse.ok(reconciliationSettingsService.get()));
     }
 
+    /**
+     * {@code PUT /api/v1/admin/saga-settings} — changes the reconciliation job's interval, stuck
+     * threshold and max attempts. Called by the gateway, which checks {@code saga-settings:manage};
+     * {@code X-User-Id} is saved as {@code updatedBy}. Writes {@code reconciliation_settings}.
+     * Side effect: the job reads the new values on its next wake-up, with no restart.
+     */
     @PutMapping
     public ResponseEntity<ApiResponse<ReconciliationSettingsResponse>> updateSettings(
             @RequestHeader("X-User-Id")

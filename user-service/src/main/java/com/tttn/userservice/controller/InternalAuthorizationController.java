@@ -19,6 +19,12 @@ public class InternalAuthorizationController {
 
     private final PermissionService permissionService;
 
+    /**
+     * {@code GET /internal/v1/users/{userId}/permissions} — returns a user's permission codes,
+     * status and {@code tokensValidAfter} (epoch seconds, or null).
+     * Access: internal ({@code X-Internal-Key}, checked by {@code InternalApiKeyFilter}).
+     * Used by the gateway for its permission cache. Reads {@code users}, {@code role_permissions}.
+     */
     @GetMapping("/{userId}/permissions")
     public ResponseEntity<ApiResponse<PermissionListResponse>> getPermissions(
             @PathVariable UUID userId

@@ -59,6 +59,12 @@ export class AdminAiController {
     private readonly adminAnalyticsProxyService: AdminAnalyticsProxyService,
   ) {}
 
+  /**
+   * `GET /api/admin/ai/face-shape-model` — returns info on the active face-shape
+   * model.
+   * Access: permission `order:manage`.
+   * Calls: face-processing-service with `X-Internal-Key`.
+   */
   @Get('face-shape-model')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -66,6 +72,12 @@ export class AdminAiController {
     return this.adminAnalyticsProxyService.getFaceShapeModelInfo();
   }
 
+  /**
+   * `GET /api/admin/ai/preference-model` — returns info on the active preference
+   * model.
+   * Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   */
   @Get('preference-model')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -73,6 +85,11 @@ export class AdminAiController {
     return this.adminAnalyticsProxyService.getPreferenceModelInfo();
   }
 
+  /**
+   * `GET /api/admin/ai/face-shape-models` — lists the face-shape model versions.
+   * Access: permission `order:manage`.
+   * Calls: face-processing-service with `X-Internal-Key`.
+   */
   @Get('face-shape-models')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -80,6 +97,12 @@ export class AdminAiController {
     return this.adminAnalyticsProxyService.listFaceShapeModels();
   }
 
+  /**
+   * `GET /api/admin/ai/face-shape-models/:version` — returns one face-shape model
+   * version.
+   * Access: permission `order:manage`.
+   * Calls: face-processing-service with `X-Internal-Key`.
+   */
   @Get('face-shape-models/:version')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -89,6 +112,12 @@ export class AdminAiController {
     return this.adminAnalyticsProxyService.getFaceShapeModel(version);
   }
 
+  /**
+   * `GET /api/admin/ai/face-shape-models/:version/files/:name` — returns one report
+   * image (`.png`) of a face-shape model version.
+   * Access: permission `order:manage`.
+   * Calls: face-processing-service with `X-Internal-Key`.
+   */
   @Get('face-shape-models/:version/files/:name')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -102,6 +131,12 @@ export class AdminAiController {
     );
   }
 
+  /**
+   * `PUT /api/admin/ai/face-shape-models/active` — switches the active face-shape
+   * model to the `version` in the body. Access: permission `order:manage`.
+   * Calls: face-processing-service with `X-Internal-Key` and the admin's id as
+   * `X-User-Id`.
+   */
   @Put('face-shape-models/active')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -116,6 +151,11 @@ export class AdminAiController {
     );
   }
 
+  /**
+   * `GET /api/admin/ai/preference-models` — lists the preference model versions.
+   * Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   */
   @Get('preference-models')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -123,6 +163,12 @@ export class AdminAiController {
     return this.adminAnalyticsProxyService.listPreferenceModels();
   }
 
+  /**
+   * `GET /api/admin/ai/preference-models/:version` — returns one preference model
+   * version.
+   * Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   */
   @Get('preference-models/:version')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -132,6 +178,12 @@ export class AdminAiController {
     return this.adminAnalyticsProxyService.getPreferenceModel(version);
   }
 
+  /**
+   * `GET /api/admin/ai/preference-models/:version/files/:name` — returns one report
+   * image (`.png`) of a preference model version.
+   * Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   */
   @Get('preference-models/:version/files/:name')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -145,6 +197,12 @@ export class AdminAiController {
     );
   }
 
+  /**
+   * `PUT /api/admin/ai/preference-models/active` — switches the active preference
+   * model to the `version` in the body. Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key` and the admin's id as
+   * `X-User-Id`.
+   */
   @Put('preference-models/active')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -173,6 +231,12 @@ export class AdminAnalyticsController {
     private readonly adminAnalyticsProxyService: AdminAnalyticsProxyService,
   ) {}
 
+  /**
+   * `GET /api/admin/analytics/events/daily` — returns behavior event stats per day.
+   * Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   * Query: `from`, `to`, `source`.
+   */
   @Get('events/daily')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -181,6 +245,12 @@ export class AdminAnalyticsController {
     return this.adminAnalyticsProxyService.getDailyEvents(definedParams(query));
   }
 
+  /**
+   * `GET /api/admin/analytics/funnel` — returns the behavior event funnel stats.
+   * Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   * Query: `from`, `to`, `source`.
+   */
   @Get('funnel')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -189,6 +259,12 @@ export class AdminAnalyticsController {
     return this.adminAnalyticsProxyService.getFunnel(definedParams(query));
   }
 
+  /**
+   * `GET /api/admin/analytics/top-products` — returns the top products for one
+   * event type. Access: permission `order:manage`.
+   * Calls: recommendation-service with `X-Internal-Key`.
+   * Query: `from`, `to`, `source`, `eventType`, `limit` (1 to 50).
+   */
   @Get('top-products')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -197,6 +273,12 @@ export class AdminAnalyticsController {
     return this.adminAnalyticsProxyService.getTopProducts(definedParams(query));
   }
 
+  /**
+   * `GET /api/admin/analytics/face-shapes` — returns the face-shape distribution.
+   * Access: permission `order:manage`.
+   * Calls: face-processing-service with `X-Internal-Key`.
+   * Query: `from`, `to`.
+   */
   @Get('face-shapes')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')

@@ -10,6 +10,9 @@ import { SkipThrottle } from '@nestjs/throttler';
 @SkipThrottle()
 @Controller('health')
 export class HealthController {
+  /**
+   * `GET /health` — liveness check; always returns `{ status: 'ok' }`.
+   */
   @Get()
   @HttpCode(HttpStatus.OK)
   check(): { status: 'ok' } {

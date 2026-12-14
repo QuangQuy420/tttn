@@ -19,6 +19,10 @@ import { Paginated } from '../common/api-response';
 export class WishlistController {
   constructor(private readonly wishlistService: WishlistService) {}
 
+  /**
+   * `GET /wishlist` — one page of the caller's liked PUBLISHED products, newest first.
+   * Access: trusts `X-User-Id` from the gateway. Reads `ps_wishlist_items`.
+   */
   @Get()
   list(
     @CurrentUserId() userId: string,
@@ -33,6 +37,11 @@ export class WishlistController {
     return this.wishlistService.productIds(userId);
   }
 
+  /**
+   * `POST /wishlist/:productId` — likes a PUBLISHED product; liking twice is a no-op.
+   * Access: trusts `X-User-Id` from the gateway. Writes `ps_wishlist_items`.
+   * Side effect: a new like publishes `LIKE` on `behavior-events`.
+   */
   @Post(':productId')
   add(
     @CurrentUserId() userId: string,
@@ -41,6 +50,11 @@ export class WishlistController {
     return this.wishlistService.add(userId, productId);
   }
 
+  /**
+   * `DELETE /wishlist/:productId` — removes a like; always 204.
+   * Access: trusts `X-User-Id` from the gateway. Writes `ps_wishlist_items`.
+   * Side effect: publishes `UNLIKE` on `behavior-events` only when a row was removed.
+   */
   @Delete(':productId')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(

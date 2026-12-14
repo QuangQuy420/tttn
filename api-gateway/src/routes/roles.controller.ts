@@ -34,6 +34,10 @@ export class RolesController {
     private readonly permissionsCacheService: PermissionsCacheService,
   ) {}
 
+  /**
+   * `GET /api/roles` — lists roles; the query string is passed on.
+   * Access: permission `role:manage`. Calls: user-service.
+   */
   @Get()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('role:manage')
@@ -44,6 +48,10 @@ export class RolesController {
     return this.usersProxyService.listRoles(query, authorization);
   }
 
+  /**
+   * `POST /api/roles` — creates a role.
+   * Access: permission `role:manage`. Calls: user-service.
+   */
   @Post()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('role:manage')
@@ -54,6 +62,12 @@ export class RolesController {
     return this.usersProxyService.createRole(body, authorization);
   }
 
+  /**
+   * `PUT /api/roles/:id` — updates a role.
+   * Access: permission `role:manage`. Calls: user-service.
+   * Side effect: after success, clears every `perm:*` cache entry, because any
+   * user may hold this role.
+   */
   @Put(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('role:manage')
@@ -68,6 +82,12 @@ export class RolesController {
     return result;
   }
 
+  /**
+   * `DELETE /api/roles/:id` — deletes a role.
+   * Access: permission `role:manage`. Calls: user-service.
+   * Side effect: after success, clears every `perm:*` cache entry, because any
+   * user may hold this role.
+   */
   @Delete(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('role:manage')
@@ -85,6 +105,10 @@ export class RolesController {
 export class PermissionsController {
   constructor(private readonly usersProxyService: UsersProxyService) {}
 
+  /**
+   * `GET /api/permissions` — lists permissions; the query string is passed on.
+   * Access: permission `role:manage`. Calls: user-service.
+   */
   @Get()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('role:manage')

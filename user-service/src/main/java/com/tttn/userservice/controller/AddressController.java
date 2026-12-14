@@ -30,6 +30,11 @@ public class AddressController {
     private final AddressService addressService;
     private final AuthTokenResolver authTokenResolver;
 
+    /**
+     * {@code GET /api/v1/addresses} — lists the caller's saved addresses, one page at a time.
+     * Access: {@code Authorization} JWT; the user id comes from the token.
+     * Reads {@code addresses}, default address first, then newest first.
+     */
     @GetMapping
     public ResponseEntity<ApiResponse<List<AddressResponse>>> listAddresses(
             @RequestHeader(
@@ -49,6 +54,12 @@ public class AddressController {
         );
     }
 
+    /**
+     * {@code POST /api/v1/addresses} — saves a new address for the caller.
+     * Access: {@code Authorization} JWT; the user id comes from the token.
+     * Writes {@code addresses}. The user's first address always becomes the default.
+     * A new default clears the old one.
+     */
     @PostMapping
     public ResponseEntity<ApiResponse<AddressResponse>> createAddress(
             @RequestHeader(
@@ -67,6 +78,12 @@ public class AddressController {
         );
     }
 
+    /**
+     * {@code PUT /api/v1/addresses/{id}} — updates one of the caller's addresses.
+     * Access: {@code Authorization} JWT; 404 when the address is not the caller's.
+     * Writes {@code addresses}. The default address stays default.
+     * A new default clears the old one.
+     */
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<AddressResponse>> updateAddress(
             @RequestHeader(
@@ -86,6 +103,11 @@ public class AddressController {
         );
     }
 
+    /**
+     * {@code DELETE /api/v1/addresses/{id}} — deletes one of the caller's addresses.
+     * Access: {@code Authorization} JWT; 404 when the address is not the caller's.
+     * Writes {@code addresses}. Deleting the default makes the newest remaining address default.
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteAddress(
             @RequestHeader(

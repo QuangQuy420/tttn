@@ -40,6 +40,12 @@ export class ProductsController {
     private readonly productImagesService: ProductImagesService,
   ) {}
 
+  /**
+   * `GET /products` — one filtered, sorted page of products (no stock numbers).
+   * PUBLISHED only, unless `status` or `includeAllStatuses` is sent; the gateway
+   * forwards those only for callers with `product:manage`.
+   * Reads `ps_products`, `ps_product_variants`, `ps_product_images`.
+   */
   @Get()
   findAll(
     @Query() query: ListProductsQueryDto,
@@ -47,6 +53,11 @@ export class ProductsController {
     return this.productsService.findAll(query);
   }
 
+  /**
+   * `GET /products/slug/:slug` — one product by slug, with variants, stock and images.
+   * 404 for a missing or non-PUBLISHED product, unless `includeAllStatuses=true`
+   * (the gateway forwards it only for callers with `product:manage`).
+   */
   // Declared before `:id` — a two-segment path never matches `:id`, but keeping the
   // literal route first makes the precedence explicit.
   @Get('slug/:slug')
@@ -57,6 +68,12 @@ export class ProductsController {
     return this.productsService.findOneBySlug(slug, query);
   }
 
+  /**
+   * `GET /products/:id` — one product with variants, available stock and images.
+   * 404 for a missing or non-PUBLISHED product, unless `includeAllStatuses=true`
+   * (the gateway forwards it only for callers with `product:manage`).
+   * order-service also calls it for prices and stock.
+   */
   @Get(':id')
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
@@ -65,11 +82,21 @@ export class ProductsController {
     return this.productsService.findOne(id, query);
   }
 
+  /**
+   * `POST /products` — creates a product with a unique slug and a random SKU.
+   * Access: the gateway requires `product:manage`. Writes `ps_products`.
+   * 400 when the category or brand does not exist. Publishes no event.
+   */
   @Post()
   create(@Body() dto: CreateProductDto): Promise<ProductResponseDto> {
     return this.productsService.create(dto);
   }
 
+  /**
+   * `PATCH /products/:id` — changes the given product fields. 404 when missing.
+   * Access: the gateway requires `product:manage`. Writes `ps_products`.
+   * Side effect: publishes `product.updated` on `product-events`.
+   */
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -78,12 +105,23 @@ export class ProductsController {
     return this.productsService.update(id, dto);
   }
 
+  /**
+   * `DELETE /products/:id` — soft-deletes a product. 404 when missing.
+   * Access: the gateway requires `product:manage`. Writes `ps_products`.
+   * Side effect: publishes `product.deleted` on `product-events`.
+   */
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.productsService.remove(id);
   }
 
+  /**
+   * `POST /products/:id/images` — uploads one image (JPEG/PNG/WebP, max 5 MB) for the
+   * product or one of its variants. Access: the gateway requires `product:manage`.
+   * Side effect: stores the file in MinIO/S3, inserts into `ps_product_images`, then
+   * publishes `product.updated` on `product-events`. A `TRY_ON` image must be a PNG.
+   */
   @Post(':id/images')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_SIZE_BYTES } }),
@@ -116,6 +154,11 @@ export class ProductsController {
     return toImageResponse(image);
   }
 
+  /**
+   * `PATCH /products/:id/images/:imageId` — makes this image the thumbnail of its group.
+   * Access: the gateway requires `product:manage`. Writes `ps_product_images`.
+   * Side effect: publishes `product.updated` on `product-events`.
+   */
   @Patch(':id/images/:imageId')
   async setImageThumbnail(
     @Param('id', ParseUUIDPipe) id: string,
@@ -130,6 +173,11 @@ export class ProductsController {
     return toImageResponse(image);
   }
 
+  /**
+   * `DELETE /products/:id/images/:imageId` — deletes the `ps_product_images` row, then
+   * the stored file (best effort). Access: the gateway requires `product:manage`.
+   * Side effect: publishes `product.updated` on `product-events`.
+   */
   @Delete(':id/images/:imageId')
   @HttpCode(HttpStatus.NO_CONTENT)
   removeImage(

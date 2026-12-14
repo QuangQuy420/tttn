@@ -35,12 +35,20 @@ import { UpdateSagaSettingsDto } from './dto/update-saga-settings.dto';
 export class CartController {
   constructor(private readonly ordersProxyService: OrdersProxyService) {}
 
+  /**
+   * `GET /api/cart` — returns the signed-in user's cart.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Get()
   @UseGuards(JwtGuard)
   getCart(@Req() request: Request & { user: AuthenticatedUser }): Promise<unknown> {
     return this.ordersProxyService.getCart(request.user.userId);
   }
 
+  /**
+   * `POST /api/cart/items` — adds an item to the caller's cart.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Post('items')
   @UseGuards(JwtGuard)
   addItem(
@@ -50,6 +58,10 @@ export class CartController {
     return this.ordersProxyService.addCartItem(request.user.userId, body);
   }
 
+  /**
+   * `PUT /api/cart/items/:variantId` — updates the cart item of one variant.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Put('items/:variantId')
   @UseGuards(JwtGuard)
   updateItem(
@@ -64,6 +76,10 @@ export class CartController {
     );
   }
 
+  /**
+   * `DELETE /api/cart/items/:variantId` — removes one variant from the cart.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Delete('items/:variantId')
   @UseGuards(JwtGuard)
   removeItem(
@@ -76,12 +92,21 @@ export class CartController {
     );
   }
 
+  /**
+   * `POST /api/cart/refresh` — re-reads every cart item (price, stock and more)
+   * from product-service and returns `{ cart, changedVariantIds }`.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Post('refresh')
   @UseGuards(JwtGuard)
   refreshCart(@Req() request: Request & { user: AuthenticatedUser }): Promise<unknown> {
     return this.ordersProxyService.refreshCart(request.user.userId);
   }
 
+  /**
+   * `DELETE /api/cart` — empties the caller's cart.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Delete()
   @UseGuards(JwtGuard)
   clearCart(@Req() request: Request & { user: AuthenticatedUser }): Promise<unknown> {
@@ -93,6 +118,12 @@ export class CartController {
 export class OrdersController {
   constructor(private readonly ordersProxyService: OrdersProxyService) {}
 
+  /**
+   * `POST /api/orders/checkout` — creates an order for the signed-in user.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   * Passes on the optional `Idempotency-Key` header. Sets `Idempotent-Replayed:
+   * true` when order-service replays a stored response.
+   */
   @Post('checkout')
   @UseGuards(JwtGuard)
   async checkout(
@@ -112,6 +143,10 @@ export class OrdersController {
     return data;
   }
 
+  /**
+   * `GET /api/orders` — lists the caller's orders; the query string is passed on.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Get()
   @UseGuards(JwtGuard)
   findAll(
@@ -121,6 +156,10 @@ export class OrdersController {
     return this.ordersProxyService.getOrders(request.user.userId, query);
   }
 
+  /**
+   * `GET /api/orders/:id` — returns one of the caller's orders.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Get(':id')
   @UseGuards(JwtGuard)
   findOne(
@@ -130,6 +169,10 @@ export class OrdersController {
     return this.ordersProxyService.getOrderDetail(request.user.userId, id);
   }
 
+  /**
+   * `POST /api/orders/:id/cancel` — cancels one of the caller's orders.
+   * Access: signed-in (`JwtGuard`); `userId` comes from the JWT. Calls: order-service.
+   */
   @Post(':id/cancel')
   @UseGuards(JwtGuard)
   cancel(
@@ -159,6 +202,10 @@ export class OrdersController {
 export class AdminOrdersController {
   constructor(private readonly ordersProxyService: OrdersProxyService) {}
 
+  /**
+   * `GET /api/admin/orders` — lists the orders of all users.
+   * Access: permission `order:manage`. Calls: order-service.
+   */
   @Get()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -166,6 +213,10 @@ export class AdminOrdersController {
     return this.ordersProxyService.getAdminOrders(query);
   }
 
+  /**
+   * `GET /api/admin/orders/summary` — returns a summary of all orders.
+   * Access: permission `order:manage`. Calls: order-service.
+   */
   @Get('summary')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -173,6 +224,10 @@ export class AdminOrdersController {
     return this.ordersProxyService.getAdminOrdersSummary();
   }
 
+  /**
+   * `GET /api/admin/orders/:id` — returns any order by id.
+   * Access: permission `order:manage`. Calls: order-service.
+   */
   @Get(':id')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -180,6 +235,11 @@ export class AdminOrdersController {
     return this.ordersProxyService.getAdminOrderDetail(id);
   }
 
+  /**
+   * `PATCH /api/admin/orders/:id/status` — changes the status of any order.
+   * Access: permission `order:manage`. Calls: order-service, with the admin's id as
+   * `X-User-Id`.
+   */
   @Patch(':id/status')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -207,6 +267,10 @@ export class AdminOrdersController {
 export class AdminSagaLogsController {
   constructor(private readonly ordersProxyService: OrdersProxyService) {}
 
+  /**
+   * `GET /api/admin/saga-logs/days` — lists the days that have checkout saga logs.
+   * Access: permission `order:manage`. Calls: order-service.
+   */
   @Get('days')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -214,6 +278,11 @@ export class AdminSagaLogsController {
     return this.ordersProxyService.getSagaLogDays(query);
   }
 
+  /**
+   * `GET /api/admin/saga-logs/days/:date` — lists the orders with saga logs on one
+   * day (`YYYY-MM-DD`).
+   * Access: permission `order:manage`. Calls: order-service.
+   */
   @Get('days/:date')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -224,6 +293,10 @@ export class AdminSagaLogsController {
     return this.ordersProxyService.getSagaLogsForDay(date, query);
   }
 
+  /**
+   * `GET /api/admin/saga-logs/orders/:orderId` — returns the saga logs of one order.
+   * Access: permission `order:manage`. Calls: order-service.
+   */
   @Get('orders/:orderId')
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('order:manage')
@@ -248,6 +321,11 @@ export class AdminSagaLogsController {
 export class AdminSagaSettingsController {
   constructor(private readonly ordersProxyService: OrdersProxyService) {}
 
+  /**
+   * `GET /api/admin/saga-settings` — returns the live settings of the saga
+   * reconciliation job.
+   * Access: permission `saga-settings:manage`. Calls: order-service.
+   */
   @Get()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('saga-settings:manage')
@@ -255,6 +333,12 @@ export class AdminSagaSettingsController {
     return this.ordersProxyService.getSagaSettings();
   }
 
+  /**
+   * `PUT /api/admin/saga-settings` — updates the settings of the saga
+   * reconciliation job. The body is checked by `UpdateSagaSettingsDto`.
+   * Access: permission `saga-settings:manage`. Calls: order-service, with the admin's id
+   * as `X-User-Id`.
+   */
   @Put()
   @UseGuards(JwtGuard, PermissionsGuard)
   @RequirePermission('saga-settings:manage')

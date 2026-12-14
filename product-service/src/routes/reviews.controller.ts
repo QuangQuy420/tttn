@@ -36,6 +36,11 @@ import { Paginated } from '../common/api-response';
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
+  /**
+   * `GET /products/:id/reviews/summary` — average rating, count and per-star counts.
+   * Counts PUBLISHED reviews only. 404 for a missing or non-PUBLISHED product, unless
+   * `includeAllStatuses=true`. Reads `ps_reviews`.
+   */
   @Get('products/:id/reviews/summary')
   summary(
     @Param('id', ParseUUIDPipe) id: string,
@@ -44,6 +49,11 @@ export class ReviewsController {
     return this.reviewsService.summary(id, query);
   }
 
+  /**
+   * `GET /products/:id/reviews` — one page of a product's PUBLISHED reviews, newest first.
+   * 404 for a missing or non-PUBLISHED product, unless `includeAllStatuses=true`.
+   * Reads `ps_reviews`.
+   */
   @Get('products/:id/reviews')
   listForProduct(
     @Param('id', ParseUUIDPipe) id: string,
@@ -61,6 +71,12 @@ export class ReviewsController {
     return this.reviewsService.findMine(userId, id);
   }
 
+  /**
+   * `POST /products/:id/reviews` — adds the caller's review (one per product).
+   * Access: trusts `X-User-Id` / `X-User-Name` from the gateway. 409 when already
+   * reviewed. Calls order-service to check the purchase: 403 if not bought, 503 if down.
+   * Writes `ps_reviews` and recomputes `ps_products.avg_rating` / `review_count`.
+   */
   @Post('products/:id/reviews')
   create(
     @CurrentUserId() userId: string,
@@ -71,6 +87,11 @@ export class ReviewsController {
     return this.reviewsService.create(userId, userName, id, dto);
   }
 
+  /**
+   * `PATCH /products/:id/reviews/mine` — changes the caller's rating and/or comment.
+   * Access: trusts `X-User-Id` from the gateway. 404 when no review, 403 when hidden.
+   * Writes `ps_reviews` and recomputes `ps_products.avg_rating` / `review_count`.
+   */
   @Patch('products/:id/reviews/mine')
   updateMine(
     @CurrentUserId() userId: string,
@@ -80,6 +101,11 @@ export class ReviewsController {
     return this.reviewsService.updateMine(userId, id, dto);
   }
 
+  /**
+   * `DELETE /products/:id/reviews/mine` — deletes the caller's review.
+   * Access: trusts `X-User-Id` from the gateway. 404 when no review, 403 when hidden.
+   * Writes `ps_reviews` and recomputes `ps_products.avg_rating` / `review_count`.
+   */
   @Delete('products/:id/reviews/mine')
   @HttpCode(HttpStatus.NO_CONTENT)
   deleteMine(
@@ -89,6 +115,11 @@ export class ReviewsController {
     return this.reviewsService.deleteMine(userId, id);
   }
 
+  /**
+   * `GET /admin/reviews` — one page of all reviews with product names, for moderation.
+   * Access: the gateway requires `product:manage`. Optional `status` filter.
+   * Reads `ps_reviews`.
+   */
   @Get('admin/reviews')
   listAll(
     @Query() query: ListReviewsQueryDto,
@@ -96,6 +127,11 @@ export class ReviewsController {
     return this.reviewsService.listAll(query);
   }
 
+  /**
+   * `PATCH /admin/reviews/:reviewId/status` — hides or shows a review.
+   * Access: the gateway requires `product:manage`. 404 when missing.
+   * Writes `ps_reviews` and recomputes `ps_products.avg_rating` / `review_count`.
+   */
   @Patch('admin/reviews/:reviewId/status')
   setStatus(
     @Param('reviewId', ParseUUIDPipe) reviewId: string,

@@ -54,6 +54,9 @@ def _model_error(exc: InvalidModelRequestError | ModelVersionNotFoundError) -> H
 async def model_info(
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[PreferenceModelInfoDto]:
+    """`GET /admin/model-info` — the live preference model (version, metrics) and ranking
+    weights. Access: internal (`X-Internal-Key`). `loaded` is false when no model is live
+    (popularity mode)."""
     return ok(service.model_info())
 
 
@@ -61,6 +64,9 @@ async def model_info(
 async def list_models(
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[ModelListDto]:
+    """`GET /admin/models` — lists the model versions and marks the live one.
+    Access: internal (`X-Internal-Key`). Reads: version folders under `models/preference/`
+    and `model_settings` (who switched the live model, and when)."""
     return ok(await service.list_models())
 
 
@@ -71,6 +77,10 @@ async def activate_model(
     x_user_id: str | None = Header(default=None),
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[ModelListDto]:
+    """`PUT /admin/models/active` — makes the body's `version` the live preference model.
+    Access: internal (`X-Internal-Key`); needs `X-User-Id` (400 otherwise). Writes
+    `model_settings`. Side effect: swaps the live model; 400 when the version is bad or
+    cannot load (live model unchanged), 404 when unknown. Returns the new model list."""
     user_id = _require_user_id(x_user_id)
     try:
         return ok(await service.activate_model(body.version, user_id))
@@ -83,6 +93,9 @@ async def model_detail(
     version: str,
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[PreferenceModelDetailDto]:
+    """`GET /admin/models/{version}` — one model version: metrics, training data, report.
+    Access: internal (`X-Internal-Key`). Reads: the version folder (model card, `report/`).
+    400 for a bad version name, 404 when the folder has no readable card."""
     try:
         return ok(await service.model_detail(version))
     except (InvalidModelRequestError, ModelVersionNotFoundError) as exc:
@@ -95,6 +108,10 @@ async def report_file(
     name: str,
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[ReportFileDto]:
+    """`GET /admin/models/{version}/files/{name}` — one report PNG, as base64.
+    Access: internal (`X-Internal-Key`). Reads: `report/{name}` in the version folder.
+    400 for a bad version / name or a file over 1 MB; 404 when the version or file is
+    missing."""
     try:
         return ok(await service.report_file(version, name))
     except (InvalidModelRequestError, ModelVersionNotFoundError) as exc:
@@ -108,6 +125,9 @@ async def daily_events(
     source: AnalyticsSource = Query(default="real"),
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[DailyEventsDto]:
+    """`GET /admin/analytics/events/daily` — event counts per day for the 5 funnel types.
+    Access: internal (`X-Internal-Key`). Reads: `interactions`, filtered by `source`.
+    Days are in `Asia/Ho_Chi_Minh`; default range is the last 30 days, max 90 (else 400)."""
     try:
         return ok(await service.daily_events(date_from, date_to, source))
     except InvalidDateRangeError as exc:
@@ -121,6 +141,9 @@ async def funnel(
     source: AnalyticsSource = Query(default="real"),
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[FunnelDto]:
+    """`GET /admin/analytics/funnel` — distinct users per funnel step (VIEW to PURCHASE)
+    and the conversion from the step before. Access: internal (`X-Internal-Key`).
+    Reads: `interactions`, filtered by `source`. Same date range rules as daily events."""
     try:
         return ok(await service.funnel(date_from, date_to, source))
     except InvalidDateRangeError as exc:
@@ -136,6 +159,9 @@ async def top_products(
     limit: int = Query(default=10, ge=1, le=50),
     service: AdminService = Depends(get_admin_service),
 ) -> ApiResponse[TopProductsDto]:
+    """`GET /admin/analytics/top-products` — products with the most `eventType` events.
+    Access: internal (`X-Internal-Key`). Reads: `interactions`, then the catalog via Redis
+    `rec:catalog:v1` for names; names are null when the catalog is slow or down."""
     try:
         return ok(await service.top_products(event_type, date_from, date_to, source, limit))
     except InvalidDateRangeError as exc:

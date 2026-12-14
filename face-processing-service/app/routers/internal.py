@@ -24,6 +24,9 @@ async def get_latest_analysis(
     user_id: uuid.UUID,
     service: FaceAnalysisService = Depends(get_face_analysis_service),
 ) -> ApiResponse[LatestAnalysisResponse]:
+    """`GET /internal/users/{user_id}/latest-analysis` — the newest face analysis of one user.
+    Access: internal (`X-Internal-Key`); called by recommendation-service, not routed by the
+    gateway. Reads `face_analyses`. 404 when the user has no analysis yet."""
     latest = await service.get_latest(user_id)
     if latest is None:
         raise HTTPException(
@@ -42,6 +45,9 @@ async def get_user_analysis(
     user_id: uuid.UUID = Query(alias="userId"),
     service: FaceAnalysisService = Depends(get_face_analysis_service),
 ) -> ApiResponse[LatestAnalysisResponse]:
+    """`GET /internal/analyses/{analysis_id}?userId=` — one face analysis owned by `userId`.
+    Access: internal (`X-Internal-Key`); called by recommendation-service, not routed by the
+    gateway. Reads `face_analyses`. 404 when it is missing or owned by another user."""
     analysis = await service.get_for_user(analysis_id, user_id)
     if analysis is None:
         raise HTTPException(

@@ -66,6 +66,7 @@ def _require_user_id(x_user_id: str | None) -> uuid.UUID:
 
 @router.get("/health")
 async def health() -> dict:
+    """`GET /health` — liveness check; always returns `{"status": "ok"}`, not wrapped."""
     return {"status": "ok"}
 
 
@@ -76,6 +77,10 @@ async def analyze(
     service: FaceAnalysisService = Depends(get_face_analysis_service),
     settings: Settings = Depends(get_settings),
 ) -> ApiResponse[AnalyzeResponse]:
+    """`POST /analyze` — finds the face shape in one uploaded photo (JPEG/PNG/WebP, 10 MB max).
+    Access: trusts `X-User-Id` from the gateway (400 when missing or not a UUID).
+    Writes a `face_analyses` row. Side effect: uploads the photo to MinIO/S3 and removes it
+    again if the DB insert fails. 400 for a bad photo or face, 503 when storage is down."""
     user_id = _require_user_id(x_user_id)
 
     if file.content_type not in _ALLOWED_CONTENT_TYPES:
@@ -134,6 +139,9 @@ async def list_analyses(
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
     service: FaceAnalysisService = Depends(get_face_analysis_service),
 ) -> ApiResponse[list[AnalyzeResponse]]:
+    """`GET /analyses` — one page of the caller's past face analyses, newest first.
+    Access: trusts `X-User-Id` from the gateway (400 when missing or not a UUID).
+    Reads `face_analyses`; each item has a presigned photo URL."""
     user_id = _require_user_id(x_user_id)
     items, total = await service.list_history(user_id, page=page, limit=limit)
     return paginated(items, total, page, limit)
@@ -145,6 +153,10 @@ async def delete_analysis(
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
     service: FaceAnalysisService = Depends(get_face_analysis_service),
 ) -> None:
+    """`DELETE /analyses/{analysis_id}` — deletes one of the caller's face analyses (204).
+    Access: trusts `X-User-Id` from the gateway. 404 when the row is missing or not the
+    caller's. Deletes the `face_analyses` row first.
+    Side effect: then deletes the stored photo from MinIO/S3 (best effort, only logged)."""
     user_id = _require_user_id(x_user_id)
     try:
         await service.delete_history_item(user_id=user_id, analysis_id=analysis_id)

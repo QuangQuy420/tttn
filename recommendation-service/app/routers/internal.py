@@ -37,6 +37,9 @@ async def list_user_interactions(
     limit: int = Query(default=200, ge=1, le=1000),
     repository: IInteractionRepository = Depends(get_interaction_repository),
 ) -> ApiResponse[InteractionListDto]:
+    """`GET /internal/users/{user_id}/interactions` — one user's latest behavior events.
+    Access: internal (`X-Internal-Key`). Reads: `interactions`, newest first, optionally only
+    at/after `since`, up to `limit` rows."""
     rows = await repository.list_by_user(user_id, since, limit)
     items = [
         InteractionDto(
@@ -57,6 +60,9 @@ async def event_stats(
     days: int = Query(default=7, ge=1, le=90),
     repository: IInteractionRepository = Depends(get_interaction_repository),
 ) -> ApiResponse[EventStatsDto]:
+    """`GET /internal/stats/events` — event counts per UTC day and event type for the last
+    `days` days (today included). Access: internal (`X-Internal-Key`).
+    Reads: `interactions`."""
     rows = await repository.count_events_by_day(days)
     items = [
         EventCountDto(date=day, eventType=event_type, count=count)
