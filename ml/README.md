@@ -106,55 +106,60 @@ shortfall and the rejection reasons (see Q3 in the plan if `yaw_exceeded` reject
 
 ## Steps
 
-Every step is also a module: `python -m faceshape.<stage>.<step> --config config.yaml --data-dir data/datasets/full-real`
+Every step is also a module: `python -m faceshape.<step folder>.<module> --config config.yaml --data-dir data/datasets/full-real`
 (`--help` lists the options; `download`/`manifest` also take `--raw-dir`, `calibrate`/`evaluate`/`export` take
-`--models-dir`). Code layout under `face-shape/src/faceshape/`:
+`--models-dir`). Code layout under `face-shape/src/faceshape/` (step -> folder -> files):
 
-| folder | what lives there |
-|---|---|
-| `common.py` | shared config / `DataPaths` / CLI helpers used by every step |
-| `dataset/` | collect + clean the dataset (plan 06): `download`, `manifest`, `contact_sheet`, `dedup`, `identity`, `sample`, `split`, `dataset_card` |
-| `features/` | landmarks -> geometric features: `extract_landmarks`, `build_features` |
-| `training/` | model training (plan 07): `shared` (dataset loading, estimators, best-model helpers), `tune`, `calibrate`, `export`, `export_report` |
-| `evaluation/` | scoring on test + experiments: `baselines` (rule-based), `evaluate`, `ablation` |
+| step | folder | files |
+|---|---|---|
+| - | `common.py` (package root) | shared config / `DataPaths` / CLI helpers used by every step |
+| 1. Sources | `s1_sources/` | `download`, `manifest`, `sample` |
+| 2. Cleaning | `s2_cleaning/` | `contact_sheet`, `dedup`, `extract_landmarks` |
+| 3. Split | `s3_split/` | `identity`, `split`, `dataset_card` |
+| 4. Features | `s4_features/` | `build_features` |
+| 5. Training | `s5_training/` | `tune`, `calibrate`, `shared` (dataset loading, estimators, best-model helpers) |
+| 6. Evaluation | `s6_evaluation/` | `evaluate`, `baselines` (rule-based), `ablation`, `test_probabilities`, `compare` |
+| 7. Export | `s7_export/` | `export`, `export_report` |
+| - | `experiments/` | `curated` (datasets of v3-v5) |
 
 | make target | module | output (under the dataset `data/datasets/full-real/`; `download` under `data/inputs/`) |
 |---|---|---|
 | `model` | - | `.cache/face_landmarker.task` (same `float16/1` model as the service Dockerfile) |
-| `download` | `dataset.download` | `raw/niten19/`, `raw/<kaggle_extra dir>/`, `raw/roboflow/<slug>/` |
-| `manifest` | `dataset.manifest` | `interim/sources.csv`, `interim/manifest_rejections.csv` |
-| `review` | `dataset.contact_sheet` | `interim/review/<CLASS>.html` (see `face-shape/docs/labeling-checklist.md`) |
-| `dedup` | `dataset.dedup` | `interim/dedup.csv` |
-| `identity` | `dataset.identity` | `interim/identity.csv`, `interim/identity_calibration.json` |
-| `landmarks` | `features.extract_landmarks` | `interim/landmarks.npz`, `interim/rejections.csv` |
-| `features` | `features.build_features` | `processed/features.parquet` |
-| `split` | `dataset.split` | `processed/splits.csv` |
-| `card` | `dataset.dataset_card` | `reports/dataset/dataset_card.md`, `reports/dataset/class_balance.png` (committed; `CARD_DIR=` changes the folder) |
+| `download` | `s1_sources.download` | `raw/niten19/`, `raw/<kaggle_extra dir>/`, `raw/roboflow/<slug>/` |
+| `manifest` | `s1_sources.manifest` | `interim/sources.csv`, `interim/manifest_rejections.csv` |
+| `review` | `s2_cleaning.contact_sheet` | `interim/review/<CLASS>.html` (see `face-shape/docs/labeling-checklist.md`) |
+| `dedup` | `s2_cleaning.dedup` | `interim/dedup.csv` |
+| `identity` | `s3_split.identity` | `interim/identity.csv`, `interim/identity_calibration.json` |
+| `landmarks` | `s2_cleaning.extract_landmarks` | `interim/landmarks.npz`, `interim/rejections.csv` |
+| `features` | `s4_features.build_features` | `processed/features.parquet` |
+| `split` | `s3_split.split` | `processed/splits.csv` |
+| `card` | `s3_split.dataset_card` | `reports/dataset/dataset_card.md`, `reports/dataset/class_balance.png` (committed; `CARD_DIR=` changes the folder) |
 
 ### Pipeline map (which file is which ML stage)
 
-The folders group code by topic, not by run order: `dataset/split.py` runs after `features/`, and
-`dataset/identity.py` runs before it. Read this table top to bottom to follow one model from raw
+The folder numbers are reading order, not exact run order: `make all` runs `identity` (s3) before
+`landmarks` (s2), and `features` (s4) before `split` / `card` (s3). The serving step lives in
+`face-processing-service/app/services/`. Read this table top to bottom to follow one model from raw
 images to the service. Run order: `make all` (= `model download manifest review dedup identity
 landmarks features split card`), then `make train evaluate export`.
 
 | # | ML stage | make target | file (under `src/faceshape/` unless a path is given) |
 |---|---|---|---|
 | 1 | Problem + metric | - | `config.yaml` (`classes`, thresholds, seeds; the tuning metric is macro-F1) |
-| 2 | Collect data | `download` | `dataset/download.py` |
-| 3 | Label | `manifest`, `review` | `dataset/manifest.py` (label = class folder name, mapped by `class_map`), `dataset/contact_sheet.py` (HTML sheets for the manual check, `relabels.csv`) |
-| 4 | Clean | `dedup`, `landmarks` | `dataset/dedup.py` (duplicates), `features/extract_landmarks.py` (rejects `no_face`, `multi_face`, `small_face`, `yaw_exceeded`, ...) |
-| 5 | Features | `landmarks`, `features` | `features/extract_landmarks.py` (478 landmarks), `features/build_features.py` (20 features) -> calls `face-processing-service/app/ml/face_features.py` |
-| 6 | Split train / val / test | `identity`, `split`, `card` | `dataset/identity.py` (person ids, so one person stays in one split), `dataset/split.py`, `dataset/dataset_card.py` (summary of steps 2-6) |
-| 7 | Baseline | inside `evaluate` | `evaluation/baselines.py` (two rule-based methods, no make target of their own) |
-| 8 | Choose the algorithm | `train` | `training/shared.py` (the SVM / RF / XGBoost estimators, `select_best`) |
-| 9 | Tune hyperparameters | `train` (1/2) | `training/tune.py` + `config.yaml` -> `training.grids` |
-| 10 | Calibrate probabilities | `train` (2/2), `calibrate` | `training/calibrate.py` |
-| 11 | Score the test split (once) | `evaluate`, `test-probabilities` | `evaluation/evaluate.py`, `evaluation/test_probabilities.py` (read-only second pass, input of the `ml/recommendation` hybrid experiment) |
-| 12 | Package for the service | `export`, `export-report` | `training/export.py`, `training/export_report.py` |
-| 13 | Experiments + new versions | `ablation`, `curated-*` | `evaluation/ablation.py` (which features matter; CV on train+val, never test), `dataset/curated.py` (datasets of v3-v5), `evaluation/compare.py` (v2 vs v3-v5) |
+| 2 | Collect data | `download` | `s1_sources/download.py` |
+| 3 | Label | `manifest`, `review` | `s1_sources/manifest.py` (label = class folder name, mapped by `class_map`), `s2_cleaning/contact_sheet.py` (HTML sheets for the manual check, `relabels.csv`) |
+| 4 | Clean | `dedup`, `landmarks` | `s2_cleaning/dedup.py` (duplicates), `s2_cleaning/extract_landmarks.py` (rejects `no_face`, `multi_face`, `small_face`, `yaw_exceeded`, ...) |
+| 5 | Features | `landmarks`, `features` | `s2_cleaning/extract_landmarks.py` (478 landmarks), `s4_features/build_features.py` (20 features) -> calls `face-processing-service/app/ml/face_features.py` |
+| 6 | Split train / val / test | `identity`, `split`, `card` | `s3_split/identity.py` (person ids, so one person stays in one split), `s3_split/split.py`, `s3_split/dataset_card.py` (summary of steps 2-6) |
+| 7 | Baseline | inside `evaluate` | `s6_evaluation/baselines.py` (two rule-based methods, no make target of their own) |
+| 8 | Choose the algorithm | `train` | `s5_training/shared.py` (the SVM / RF / XGBoost estimators, `select_best`) |
+| 9 | Tune hyperparameters | `train` (1/2) | `s5_training/tune.py` + `config.yaml` -> `training.grids` |
+| 10 | Calibrate probabilities | `train` (2/2), `calibrate` | `s5_training/calibrate.py` |
+| 11 | Score the test split (once) | `evaluate`, `test-probabilities` | `s6_evaluation/evaluate.py`, `s6_evaluation/test_probabilities.py` (read-only second pass, input of the `ml/recommendation` hybrid experiment) |
+| 12 | Package for the service | `export`, `export-report` | `s7_export/export.py`, `s7_export/export_report.py` |
+| 13 | Experiments + new versions | `ablation`, `curated-*` | `s6_evaluation/ablation.py` (which features matter; CV on train+val, never test), `experiments/curated.py` (datasets of v3-v5), `s6_evaluation/compare.py` (v2 vs v3-v5) |
 
-Helpers that are not a stage: `common.py` (config, paths, CLI), `dataset/sample.py` (`make sample`).
+Helpers that are not a stage: `common.py` (config, paths, CLI), `s1_sources/sample.py` (`make sample`).
 
 - `make all` runs every step in order; you can also re-run a single step (e.g. `make split`).
 - `make sample` builds the full manifest, then runs the later steps on a seeded, class-stratified
@@ -210,7 +215,7 @@ The five committed versions: `v1-full-real-20260930-svm`, `v2-full-real-20261005
 ## recommendation/
 
 Behavior simulator + dataset builder (plan 09) and PreferenceScore training (plan 10) for AI 2.
-Same conventions as `face-shape/`: its own Python 3.11 venv in `ml/recommendation/.venv/`, `python -m recsys.<step>` modules, Makefile with
+Same conventions as `face-shape/`: its own Python 3.11 venv in `ml/recommendation/.venv/`, `python -m recsys.<step folder>.<module>` modules, Makefile with
 `PYTHONPATH=../../recommendation-service:src` - the features come from
 `recommendation-service/app/ml/features.py` (train/serve parity).
 

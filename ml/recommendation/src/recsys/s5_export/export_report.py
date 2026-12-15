@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from recsys.common import REPO_ROOT, fail, read_json
-from recsys.evaluate import RESULTS_STEM
+from recsys.s4_evaluation.evaluate import RESULTS_STEM
 
 REPORT_DIR = "report"
 MAX_REPORT_FILE_MB = 1.0

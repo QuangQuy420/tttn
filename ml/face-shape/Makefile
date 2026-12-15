@@ -67,67 +67,67 @@ model:
 	else curl -fsSL -o $(MODEL) $(MODEL_URL) && echo "Downloaded $(MODEL)."; fi
 
 download:
-	$(RUN).dataset.download --config $(CONFIG) --raw-dir $(RAW_DIR)
+	$(RUN).s1_sources.download --config $(CONFIG) --raw-dir $(RAW_DIR)
 
 manifest:
-	$(RUN).dataset.manifest --config $(CONFIG) --data-dir $(DATA) --raw-dir $(RAW_DIR)
+	$(RUN).s1_sources.manifest --config $(CONFIG) --data-dir $(DATA) --raw-dir $(RAW_DIR)
 
 review:
-	$(RUN).dataset.contact_sheet --config $(CONFIG) --data-dir $(DATA)
+	$(RUN).s2_cleaning.contact_sheet --config $(CONFIG) --data-dir $(DATA)
 
 dedup:
-	$(RUN).dataset.dedup --config $(CONFIG) --data-dir $(DATA)
+	$(RUN).s2_cleaning.dedup --config $(CONFIG) --data-dir $(DATA)
 
 identity:
-	$(RUN).dataset.identity --config $(CONFIG) --data-dir $(DATA)
+	$(RUN).s3_split.identity --config $(CONFIG) --data-dir $(DATA)
 
 landmarks: model
-	$(RUN).features.extract_landmarks --config $(CONFIG) --data-dir $(DATA)
+	$(RUN).s2_cleaning.extract_landmarks --config $(CONFIG) --data-dir $(DATA)
 
 features:
-	$(RUN).features.build_features --config $(CONFIG) --data-dir $(DATA)
+	$(RUN).s4_features.build_features --config $(CONFIG) --data-dir $(DATA)
 
 split:
-	$(RUN).dataset.split --config $(CONFIG) --data-dir $(DATA)
+	$(RUN).s3_split.split --config $(CONFIG) --data-dir $(DATA)
 
 card:
-	$(RUN).dataset.dataset_card --config $(CONFIG) --data-dir $(DATA) --out-dir $(CARD_DIR)
+	$(RUN).s3_split.dataset_card --config $(CONFIG) --data-dir $(DATA) --out-dir $(CARD_DIR)
 
 all: model download manifest review dedup identity landmarks features split card
 
 # Full manifest first (needs the raw data), then a seeded stratified subset and every later step
 # on data/datasets/sample/ - the card goes to data/runs/sample/reports/ so reports/dataset/ is not overwritten.
 sample: model download manifest
-	$(RUN).dataset.sample --config $(CONFIG) --source-dir $(DATA) --data-dir $(SAMPLE_DATA)
+	$(RUN).s1_sources.sample --config $(CONFIG) --source-dir $(DATA) --data-dir $(SAMPLE_DATA)
 	$(MAKE) review dedup identity landmarks features split card DATA=$(SAMPLE_DATA) CARD_DIR=$(SAMPLE_RUN)/reports
 
 # Plan 07: tune (grouped CV on train+val) + calibrate (fit on train, calibrate on val).
 train:
-	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).training.tune $(TRAIN_ARGS) $(CV_ARG)
-	$(RUN).training.calibrate $(TRAIN_ARGS) --models-dir $(MODELS) $(CV_ARG)
+	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).s5_training.tune $(TRAIN_ARGS) $(CV_ARG)
+	$(RUN).s5_training.calibrate $(TRAIN_ARGS) --models-dir $(MODELS) $(CV_ARG)
 
 # Calibrate only (tuning.json kept): re-run after a calibration change without re-tuning.
 calibrate:
-	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).training.calibrate $(TRAIN_ARGS) --models-dir $(MODELS) $(CV_ARG)
+	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).s5_training.calibrate $(TRAIN_ARGS) --models-dir $(MODELS) $(CV_ARG)
 
 # The only step that scores the test split: one pass per final method. `test-probabilities` is a read-only
 # second pass with the frozen model: it writes only test_probabilities_<algo>.csv and changes no metric
 # (it fails unless its argmax confusion equals the saved metrics_<algo>.json).
 evaluate:
-	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).evaluation.evaluate $(TRAIN_ARGS) --models-dir $(MODELS)
+	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).s6_evaluation.evaluate $(TRAIN_ARGS) --models-dir $(MODELS)
 
 test-probabilities:
-	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).evaluation.test_probabilities $(TRAIN_ARGS) --models-dir $(MODELS) --algo $(ALGO)
+	$(NEED_REPORTS)$(NEED_MODELS)$(RUN).s6_evaluation.test_probabilities $(TRAIN_ARGS) --models-dir $(MODELS) --algo $(ALGO)
 
 ablation:
-	$(NEED_REPORTS)$(RUN).evaluation.ablation $(TRAIN_ARGS) $(CV_ARG)
+	$(NEED_REPORTS)$(RUN).s6_evaluation.ablation $(TRAIN_ARGS) $(CV_ARG)
 
 export:
-	$(NEED_REPORTS)$(NEED_RUN_NAME)$(NEED_MODELS)$(RUN).training.export $(TRAIN_ARGS) --models-dir $(MODELS) --run-name $(RUN_NAME) $(if $(EXPORT_DIR),--export-dir $(EXPORT_DIR))
+	$(NEED_REPORTS)$(NEED_RUN_NAME)$(NEED_MODELS)$(RUN).s7_export.export $(TRAIN_ARGS) --models-dir $(MODELS) --run-name $(RUN_NAME) $(if $(EXPORT_DIR),--export-dir $(EXPORT_DIR))
 
 # Report of a version exported before `make export` copied it (v1, v2); model.joblib / model_card.json untouched.
 export-report:
-	$(NEED_REPORTS)$(NEED_RUN_NAME)$(NEED_VERSION)$(RUN).training.export_report --config $(CONFIG) --out-dir $(REPORTS) --run-name $(RUN_NAME) --version $(VERSION) $(if $(EXPORT_DIR),--export-dir $(EXPORT_DIR))
+	$(NEED_REPORTS)$(NEED_RUN_NAME)$(NEED_VERSION)$(RUN).s7_export.export_report --config $(CONFIG) --out-dir $(REPORTS) --run-name $(RUN_NAME) --version $(VERSION) $(if $(EXPORT_DIR),--export-dir $(EXPORT_DIR))
 
 # Plan 2026-10-18: curated dataset (data/inputs/curated) -> runs v3 (curated real), v4 (curated real + synthetic)
 # and v5 (every old-train real image + synthetic). Synthetic features live in data/datasets/synth; each run trains
@@ -143,7 +143,7 @@ COMPARE_REPORTS := reports/comparisons/20261019-curated-vs-current
 V3 := v3-curated-real-20261018
 V4 := v4-curated-real-synth-20261018
 V5 := v5-full-real-synth-20261019
-CURATED = $(RUN).dataset.curated --config $(CONFIG)
+CURATED = $(RUN).experiments.curated --config $(CONFIG)
 CURATED_BUILD = build --base-dir $(DATA) --synth-dir $(SYNTH_DATA) --curated-dir $(CURATED_DIR)
 
 curated-synth:
@@ -170,7 +170,7 @@ curated-train:
 
 # Read-only on the saved test metrics: deployed v2 vs v3 vs v4 vs v5.
 curated-compare:
-	$(RUN).evaluation.compare --config $(CONFIG) --out-dir $(COMPARE_REPORTS)
+	$(RUN).s6_evaluation.compare --config $(CONFIG) --out-dir $(COMPARE_REPORTS)
 
 curated:
 	$(MAKE) curated-synth

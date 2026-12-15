@@ -1,6 +1,6 @@
 """Step `make train`: fit + tune the PreferenceScore models on train, select on val (plan 10, T4).
 
-Reads ONLY `train.parquet` and `val.parquet` of `--dataset-dir` (test is for `recsys.evaluate`).
+Reads ONLY `train.parquet` and `val.parquet` of `--dataset-dir` (test is for `recsys.s4_evaluation.evaluate`).
 Inputs = the 63 columns of `app.ml.features.feature_names()` as a float32 ndarray (never a
 DataFrame, same as serving).
 
@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from app.ml import features, preference
-from recsys import baselines, metrics
+from recsys.s3_training import baselines, metrics
 from recsys.common import DATASET_META_JSON, fail, read_json, write_json
 
 MODEL_FILE = "model.joblib"

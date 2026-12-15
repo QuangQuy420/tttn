@@ -33,7 +33,7 @@ def _run(module: str, *args: str) -> None:
 
 def _simulate(out_dir: Path) -> None:
     _run(
-        "recsys.simulate",
+        "recsys.s1_sources.simulate",
         "--config", str(ROOT / "configs" / "sim.yaml"),
         "--users", str(USERS),
         "--days", str(DAYS),
@@ -50,7 +50,7 @@ def smoke_run(tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
     _simulate(sim)
     _simulate(sim_again)
     _run(
-        "recsys.build_dataset",
+        "recsys.s2_dataset.build_dataset",
         "--interactions", str(sim / "interactions.parquet"),
         "--catalog-source", "seed",
         "--card-dir", str(card),

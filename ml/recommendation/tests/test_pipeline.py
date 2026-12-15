@@ -14,8 +14,8 @@ import pytest
 
 import app.ml.features as F
 from app.schemas.recommend import FrameShape
-from recsys.build_dataset import positives_and_touched
-from recsys.catalog import load_catalog, to_products
+from recsys.s2_dataset.build_dataset import positives_and_touched
+from recsys.s1_sources.catalog import load_catalog, to_products
 
 FUNNEL = ["VIEW", "TRY_ON", "LIKE", "ADD_TO_CART", "PURCHASE"]
 META_COLUMNS = ["user_id", "product_id", "group_id", "label", "ts"]
@@ -205,7 +205,7 @@ def test_publish_refuses_a_seed_catalog_run(smoke_run, monkeypatch, capsys):
     """AC7 (offline part): seed product ids are uuid5(sku), so publishing must stop before any broker call."""
     import pika
 
-    from recsys.publish import publish_file
+    from recsys.s1_sources.publish import publish_file
 
     def no_broker(*args, **kwargs):
         raise AssertionError("publish must refuse before connecting to RabbitMQ")

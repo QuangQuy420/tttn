@@ -17,9 +17,9 @@ from pathlib import Path
 from typing import Any
 
 from faceshape.common import DataPaths, build_parser, fail, parse, require_file
-from faceshape.dataset.curated import origin_of
-from faceshape.evaluation.evaluate import _fmt, _md_table, _predicted_counts
-from faceshape.training.shared import ALGO_NAMES, select_best
+from faceshape.experiments.curated import origin_of
+from faceshape.s6_evaluation.evaluate import _fmt, _md_table, _predicted_counts
+from faceshape.s5_training.shared import ALGO_NAMES, select_best
 
 # (name, dataset root, report dir) - fixed so the comparison always uses the same runs (v2 = deployed).
 RUNS = (

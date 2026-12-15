@@ -16,9 +16,9 @@ import numpy as np
 import pandas as pd
 
 from app.ml.face_features import FEATURE_NAMES
-from faceshape.features.build_features import features_for
+from faceshape.s4_features.build_features import features_for
 from faceshape.common import DataPaths, build_parser, parse, require_file
-from faceshape.training.shared import (
+from faceshape.s5_training.shared import (
     ALGO_NAMES,
     build_estimator,
     cv_folds,

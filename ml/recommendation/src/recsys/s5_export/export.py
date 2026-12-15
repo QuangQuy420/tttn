@@ -7,7 +7,7 @@ ranker; baselines, ALS and ablations are never exported). Writes two files to
 or `model.joblib` (sklearn estimator / pipeline, `compress=3`), and `model_card.json` (calibration
 params, metrics, data summary, library versions), plus the `make evaluate` report bundle in
 `<version>/report/` (`preference_results.{json,md}`, `figures/*.png` flattened; see
-`recsys.export_report`, which adds the hybrid files after `make experiment-hybrid`). Version =
+`recsys.s5_export.export_report`, which adds the hybrid files after `make experiment-hybrid`). Version =
 `<run-name>-<algo>` with `--run-name` = `v<N>-<data>-<YYYYMMDD>` (e.g. `v1-sim-20261110` ->
 `v1-sim-20261110-xgbrank`).
 
@@ -31,9 +31,9 @@ import pyarrow.parquet as pq
 
 from app.ml import features
 from recsys.common import DATASET_META_JSON, REPO_ROOT, RUN_META_JSON, fail, read_json, write_json
-from recsys.evaluate import NAMES, RESULTS_STEM
-from recsys.export_report import REPORT_DIR, preference_files, write_bundle
-from recsys.train import MODEL_FILE, VAL_RESULTS_JSON
+from recsys.s4_evaluation.evaluate import NAMES, RESULTS_STEM
+from recsys.s5_export.export_report import REPORT_DIR, preference_files, write_bundle
+from recsys.s3_training.train import MODEL_FILE, VAL_RESULTS_JSON
 
 PRIMARY_ALGOS = ("lr", "rf", "xgb", "xgbrank")
 XGB_ALGOS = ("xgb", "xgbrank")

@@ -10,8 +10,9 @@ import pandas as pd
 import pytest
 
 from faceshape.common import DataPaths
-from faceshape.evaluation import evaluate
-from faceshape.training import export, tune
+from faceshape.s5_training import tune
+from faceshape.s6_evaluation import evaluate
+from faceshape.s7_export import export
 
 CONFIG = Path(__file__).resolve().parents[1] / "config.yaml"
 CLASSES = ["DIAMOND", "HEART", "OBLONG", "OVAL", "ROUND", "SQUARE"]

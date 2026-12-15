@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from recsys import baselines, metrics
+from recsys.s3_training import baselines, metrics
 
 
 def _toy_per_user() -> pd.DataFrame:

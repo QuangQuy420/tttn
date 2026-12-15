@@ -1,4 +1,4 @@
-"""`faceshape.dataset.curated`: synth-sources + build (plan 2026-10-18), main flow only."""
+"""`faceshape.experiments.curated`: synth-sources + build (plan 2026-10-18), main flow only."""
 import csv
 from argparse import Namespace
 from pathlib import Path
@@ -9,8 +9,8 @@ import pytest
 from PIL import Image
 
 from faceshape.common import DataPaths
-from faceshape.dataset import curated
-from faceshape.dataset.manifest import SOURCES_COLUMNS
+from faceshape.experiments import curated
+from faceshape.s1_sources.manifest import SOURCES_COLUMNS
 
 CONFIG = {"classes": ["OVAL", "ROUND", "SQUARE", "HEART", "DIAMOND", "OBLONG"]}
 MANIFEST_COLUMNS = [

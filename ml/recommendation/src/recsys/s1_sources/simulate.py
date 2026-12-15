@@ -32,7 +32,7 @@ import numpy as np
 import pyarrow as pa
 import yaml
 
-from recsys.catalog import CATALOG_SOURCES, catalog_source_of, load_catalog
+from recsys.s1_sources.catalog import CATALOG_SOURCES, catalog_source_of, load_catalog
 from recsys.common import PERSONAS_PARQUET, RUN_META_JSON, write_interactions, write_json, write_table
 
 DAY_US = 86_400_000_000
@@ -77,7 +77,7 @@ def _probs(table: dict[str, float], names: list[str], what: str) -> np.ndarray:
 
 
 class Simulator:
-    """One seeded simulation run over a normalized catalog (see `recsys.catalog`)."""
+    """One seeded simulation run over a normalized catalog (see `recsys.s1_sources.catalog`)."""
 
     def __init__(self, cfg: dict[str, Any], catalog, rng: np.random.Generator) -> None:
         from app.core.face_shape_mapping import FACE_SHAPE_TO_FRAME_SHAPES
@@ -341,7 +341,7 @@ def main() -> None:
     print(f"wrote {interactions_path}, {out_dir / PERSONAS_PARQUET}, {out_dir / RUN_META_JSON}")
 
     if args.publish:
-        from recsys.publish import publish_file
+        from recsys.s1_sources.publish import publish_file
 
         publish_file(interactions_path)
 

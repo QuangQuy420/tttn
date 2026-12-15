@@ -21,10 +21,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from faceshape.evaluation.baselines import PROTOTYPE_FEATURES, CurrentRuleBaseline, PrototypeRuleBaseline
-from faceshape.training.calibrate import multiclass_brier
+from faceshape.s6_evaluation.baselines import PROTOTYPE_FEATURES, CurrentRuleBaseline, PrototypeRuleBaseline
+from faceshape.s5_training.calibrate import multiclass_brier
 from faceshape.common import DataPaths, build_parser, fail, parse, require_file
-from faceshape.training.shared import (
+from faceshape.s5_training.shared import (
     ALGO_NAMES,
     class_names,
     label_order,

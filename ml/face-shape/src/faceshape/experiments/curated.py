@@ -27,8 +27,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from faceshape.common import KEPT, DataPaths, build_parser, fail, parse, require_file
-from faceshape.dataset.manifest import SOURCES_COLUMNS, _image_id
-from faceshape.dataset.split import check_no_person_overlap
+from faceshape.s1_sources.manifest import SOURCES_COLUMNS, _image_id
+from faceshape.s3_split.split import check_no_person_overlap
 
 if TYPE_CHECKING:
     import pandas as pd

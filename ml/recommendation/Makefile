@@ -51,33 +51,33 @@ SIM_ARGS = $(if $(SIM_SEED),--seed $(SIM_SEED)) $(if $(USERS),--users $(USERS)) 
 .PHONY: simulate publish export-real dataset card all train evaluate export experiment-hybrid export-report
 
 simulate:
-	$(RUN).simulate --config $(CONFIG) --out-dir $(SIM_DIR) --catalog-source $(CATALOG_SOURCE) $(SIM_ARGS)
+	$(RUN).s1_sources.simulate --config $(CONFIG) --out-dir $(SIM_DIR) --catalog-source $(CATALOG_SOURCE) $(SIM_ARGS)
 
 publish:
-	$(RUN).publish --interactions $(INTERACTIONS)
+	$(RUN).s1_sources.publish --interactions $(INTERACTIONS)
 
 export-real:
-	$(RUN).export_real --out $(REAL_OUT) $(if $(EXCLUDE_SOURCE),--exclude-source $(EXCLUDE_SOURCE))
+	$(RUN).s1_sources.export_real --out $(REAL_OUT) $(if $(EXCLUDE_SOURCE),--exclude-source $(EXCLUDE_SOURCE))
 
 dataset:
-	$(RUN).build_dataset --interactions $(INTERACTIONS) --catalog-source $(CATALOG_SOURCE) --card-dir $(CARD_DIR) --seed $(SEED)
+	$(RUN).s2_dataset.build_dataset --interactions $(INTERACTIONS) --catalog-source $(CATALOG_SOURCE) --card-dir $(CARD_DIR) --seed $(SEED)
 
 card:
-	$(RUN).dataset_card --interactions $(INTERACTIONS) --card-dir $(CARD_DIR)
+	$(RUN).s2_dataset.dataset_card --interactions $(INTERACTIONS) --card-dir $(CARD_DIR)
 
 all: simulate dataset
 
 train:
-	$(RUN).train --dataset-dir $(DATASET_DIR) --models-dir $(MODELS_DIR) --seed $(TRAIN_SEED)
+	$(RUN).s3_training.train --dataset-dir $(DATASET_DIR) --models-dir $(MODELS_DIR) --seed $(TRAIN_SEED)
 
 evaluate:
-	$(RUN).evaluate --dataset-dir $(DATASET_DIR) --models-dir $(MODELS_DIR) --seed $(TRAIN_SEED)
+	$(RUN).s4_evaluation.evaluate --dataset-dir $(DATASET_DIR) --models-dir $(MODELS_DIR) --seed $(TRAIN_SEED)
 
 export:
-	$(RUN).export --dataset-dir $(DATASET_DIR) --models-dir $(MODELS_DIR) --run-name "$(RUN_NAME)" --source $(SOURCE)
+	$(RUN).s5_export.export --dataset-dir $(DATASET_DIR) --models-dir $(MODELS_DIR) --run-name "$(RUN_NAME)" --source $(SOURCE)
 
 experiment-hybrid:
-	$(RUN).experiment_hybrid --dataset-dir $(DATASET_DIR) --personas $(SIM_DIR)/personas.parquet --model-dir $(PREF_MODEL_DIR) --face-probabilities $(FACE_PROBS) --reports-dir $(HYBRID_DIR) --seed $(TRAIN_SEED) --service-norm $(SERVICE_NORM) --service-alpha $(SERVICE_ALPHA)
+	$(RUN).experiments.experiment_hybrid --dataset-dir $(DATASET_DIR) --personas $(SIM_DIR)/personas.parquet --model-dir $(PREF_MODEL_DIR) --face-probabilities $(FACE_PROBS) --reports-dir $(HYBRID_DIR) --seed $(TRAIN_SEED) --service-norm $(SERVICE_NORM) --service-alpha $(SERVICE_ALPHA)
 
 export-report:
-	$(RUN).export_report --version "$(VERSION)" --hybrid-dir $(HYBRID_DIR)
+	$(RUN).s5_export.export_report --version "$(VERSION)" --hybrid-dir $(HYBRID_DIR)
