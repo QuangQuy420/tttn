@@ -32,13 +32,13 @@ The default run takes about one minute on a laptop (seed catalog: ~44k events, ~
 
 | make target | module | output |
 |---|---|---|
-| `simulate` | `recsys.simulate` | `data/sim/{interactions.parquet, personas.parquet, run_meta.json}` |
-| `publish` | `recsys.publish` | events on RabbitMQ `behavior-events` -> `recommendation_db.interactions` |
-| `export-real` | `recsys.export_real` | `data/real/interactions.parquet` |
-| `dataset` | `recsys.build_dataset` | `data/sim/dataset/{train,val,test,eval_candidates}.parquet`, `dataset_meta.json` + the card |
-| `card` | `recsys.dataset_card` | `reports/dataset_card.{md,json}` (committed; `CARD_DIR=` changes the folder) |
+| `simulate` | `recsys.s1_sources.simulate` | `data/sim/{interactions.parquet, personas.parquet, run_meta.json}` |
+| `publish` | `recsys.s1_sources.publish` | events on RabbitMQ `behavior-events` -> `recommendation_db.interactions` |
+| `export-real` | `recsys.s1_sources.export_real` | `data/real/interactions.parquet` |
+| `dataset` | `recsys.s2_dataset.build_dataset` | `data/sim/dataset/{train,val,test,eval_candidates}.parquet`, `dataset_meta.json` + the card |
+| `card` | `recsys.s2_dataset.dataset_card` | `reports/dataset_card.{md,json}` (committed; `CARD_DIR=` changes the folder) |
 
-Every step is also `python -m recsys.<module> --help`. Make variables: `CONFIG`, `SIM_DIR`,
+Every step is also `python -m recsys.<step folder>.<module> --help`. Make variables: `CONFIG`, `SIM_DIR`,
 `INTERACTIONS`, `CATALOG_SOURCE` (`auto|api|seed`), `SEED` (negative sampling, default 42),
 `SIM_SEED` / `USERS` / `DAYS` (default: `configs/sim.yaml`), `CARD_DIR`, `REAL_OUT`, `EXCLUDE_SOURCE`.
 To build a dataset from real data: `make dataset INTERACTIONS=data/real/interactions.parquet`
@@ -56,21 +56,36 @@ they run (label -> split -> negatives -> features).
 
 | # | ML stage | make target | file (under `src/recsys/` unless a path is given) |
 |---|---|---|---|
-| 1 | Problem + metric | - | `metrics.py` (NDCG@K, HitRate@K, ...), `configs/sim.yaml` |
-| 2 | Collect data | `simulate`; `publish`, `export-real` | `catalog.py` + `simulate.py` (simulated events); `publish.py` (send them through the stack), `export_real.py` (read the `interactions` table) |
-| 3 | Label | `dataset` | `build_dataset.py` [2]: graded label 0-4 from the event type |
-| 4 | Clean + build examples | `dataset` | `build_dataset.py` [1] drops events outside the catalog, [2] cancels LIKE / UNLIKE, [4] samples 20 negatives per positive |
-| 5 | Features | `dataset` | `build_dataset.py` [5] -> calls `recommendation-service/app/ml/features.py` (63 features) |
-| 6 | Split train / val / test | `dataset`, `card` | `build_dataset.py` [3] (per user, by time: last positive = test, second-last = val), `dataset_card.py` (summary of steps 2-6) |
-| 7 | Baseline | inside `train`, `evaluate` | `baselines.py` (popularity, content-based, optional ALS) |
-| 8 | Choose the algorithm | `train` | `train.py` (`FAMILIES`: LR, RF, XGBoost binary, XGBoost ranker) |
-| 9 | Tune hyperparameters | `train` | `train.py` (the `grid` of each family, scored by val NDCG@10) |
-| 10 | Calibrate probabilities | `train` | `train.py` (sigmoid on the val raw score) |
-| 11 | Score the test split (once) | `evaluate` | `evaluate.py` + `metrics.py` |
-| 12 | Package for the service | `export`, `export-report` | `export.py`, `export_report.py` |
-| 13 | Experiments | `experiment-hybrid` | `experiment_hybrid.py`, `face_noise.py` (PreferenceScore + FaceFit, alpha / beta) |
+| 1 | Problem + metric | - | `s3_training/metrics.py` (NDCG@K, HitRate@K, ...), `configs/sim.yaml` |
+| 2 | Collect data | `simulate`; `publish`, `export-real` | `s1_sources/catalog.py` + `s1_sources/simulate.py` (simulated events); `s1_sources/publish.py` (send them through the stack), `s1_sources/export_real.py` (read the `interactions` table) |
+| 3 | Label | `dataset` | `s2_dataset/build_dataset.py` [2]: graded label 0-4 from the event type |
+| 4 | Clean + build examples | `dataset` | `s2_dataset/build_dataset.py` [1] drops events outside the catalog, [2] cancels LIKE / UNLIKE, [4] samples 20 negatives per positive |
+| 5 | Features | `dataset` | `s2_dataset/build_dataset.py` [5] -> calls `recommendation-service/app/ml/features.py` (63 features) |
+| 6 | Split train / val / test | `dataset`, `card` | `s2_dataset/build_dataset.py` [3] (per user, by time: last positive = test, second-last = val), `s2_dataset/dataset_card.py` (summary of steps 2-6) |
+| 7 | Baseline | inside `train`, `evaluate` | `s3_training/baselines.py` (popularity, content-based, optional ALS) |
+| 8 | Choose the algorithm | `train` | `s3_training/train.py` (`FAMILIES`: LR, RF, XGBoost binary, XGBoost ranker) |
+| 9 | Tune hyperparameters | `train` | `s3_training/train.py` (the `grid` of each family, scored by val NDCG@10) |
+| 10 | Calibrate probabilities | `train` | `s3_training/train.py` (sigmoid on the val raw score) |
+| 11 | Score the test split (once) | `evaluate` | `s4_evaluation/evaluate.py` + `s3_training/metrics.py` |
+| 12 | Package for the service | `export`, `export-report` | `s5_export/export.py`, `s5_export/export_report.py` |
+| 13 | Experiments | `experiment-hybrid` | `experiments/experiment_hybrid.py`, `experiments/face_noise.py` (PreferenceScore + FaceFit, alpha / beta) |
 
 Helper that is not a stage: `common.py` (I/O, schemas).
+
+Code layout under `src/recsys/`: one folder per step, numbered in reading order; `common.py` stays
+at the root. Run a module as `python -m recsys.<step folder>.<module>`.
+
+| step | folder | files |
+|---|---|---|
+| 1. Sources (catalog + events) | `s1_sources/` | `catalog.py`, `simulate.py`, `publish.py`, `export_real.py` |
+| 2. Dataset | `s2_dataset/` | `build_dataset.py`, `dataset_card.py` |
+| 3. Training | `s3_training/` | `train.py`, `baselines.py`, `metrics.py` |
+| 4. Evaluation | `s4_evaluation/` | `evaluate.py` |
+| 5. Export | `s5_export/` | `export.py`, `export_report.py` |
+| - Experiments | `experiments/` | `experiment_hybrid.py`, `face_noise.py` |
+
+A module used by several steps lives in the first step that needs it: `metrics.py` (pipeline stage 1)
+and `baselines.py` sit in `s3_training/` because training is the first step that uses them.
 
 ## Train & evaluate (plan 10, PreferenceScore)
 
@@ -88,9 +103,9 @@ make export DATASET_DIR=data/real/dataset SOURCE=real RUN_NAME=v2-real-YYYYMMDD
 
 | make target | module | output |
 |---|---|---|
-| `train` | `recsys.train` | `data/models/{lr,rf,xgb,xgbrank,<best binary>_ge1,<best binary>_ge3}/model.joblib` (+ `als/` when `implicit` is installed), `data/models/val_results.json` |
-| `evaluate` | `recsys.evaluate` | `reports/preference_results.{md,csv,json}`, `reports/figures/{metrics_bar,reliability,feature_importance}.png` (committed) |
-| `export` | `recsys.export` | `recommendation-service/models/preference/<run>-<algo>/{model.json or model.joblib, model_card.json, report/}` |
+| `train` | `recsys.s3_training.train` | `data/models/{lr,rf,xgb,xgbrank,<best binary>_ge1,<best binary>_ge3}/model.joblib` (+ `als/` when `implicit` is installed), `data/models/val_results.json` |
+| `evaluate` | `recsys.s4_evaluation.evaluate` | `reports/preference_results.{md,csv,json}`, `reports/figures/{metrics_bar,reliability,feature_importance}.png` (committed) |
+| `export` | `recsys.s5_export.export` | `recommendation-service/models/preference/<run>-<algo>/{model.json or model.joblib, model_card.json, report/}` |
 
 Make variables: `DATASET_DIR` (default `$(SIM_DIR)/dataset`; `data/real/dataset` for real data),
 `MODELS_DIR` (`data/models`), `TRAIN_SEED` (default 42: every estimator, the bootstrap and the
@@ -139,7 +154,7 @@ make experiment-hybrid    # -> reports/hybrid/{results_val.csv,results_test.csv,
 
 | make target | module | output |
 |---|---|---|
-| `experiment-hybrid` | `recsys.experiment_hybrid` (+ `recsys.face_noise`) | `reports/hybrid/` (committed; `SUMMARY.md` is generated, never hand-edited) |
+| `experiment-hybrid` | `recsys.experiments.experiment_hybrid` (+ `recsys.experiments.face_noise`) | `reports/hybrid/` (committed; `SUMMARY.md` is generated, never hand-edited) |
 
 Make variables: `DATASET_DIR`, `SIM_DIR` (personas), `PREF_MODEL_DIR`, `FACE_PROBS`, `HYBRID_DIR`
 (default `reports/hybrid`), `TRAIN_SEED` (noise draws + bootstrap, default 42),
@@ -181,7 +196,7 @@ make export-report VERSION=v1-sim-20261110-xgbrank   # -> <version>/report/ (mod
 
 | make target | module | output |
 |---|---|---|
-| `export-report` | `recsys.export_report` | `recommendation-service/models/preference/<VERSION>/report/` (rewritten; the version folder must exist) |
+| `export-report` | `recsys.s5_export.export_report` | `recommendation-service/models/preference/<VERSION>/report/` (rewritten; the version folder must exist) |
 
 - **Guards:** each file <= 1 MB and the whole `report/` <= 5 MB (separate from the 5 MB model-file
   limit). Missing source files are skipped; a version without `report/` is still valid (the page
@@ -239,7 +254,7 @@ its queue exists). Host ports from `infra/docker-compose.yml`: gateway `8080`
 
 ```bash
 make simulate CATALOG_SOURCE=api           # real product ids
-make publish                               # or: python -m recsys.simulate ... --publish
+make publish                               # or: python -m recsys.s1_sources.simulate ... --publish
 RECSYS_DB_URL=postgresql+psycopg://app:app@localhost:5432/recommendation_db make export-real EXCLUDE_SOURCE=simulator
 ```
 

@@ -1,12 +1,13 @@
-"""Plan 2026-09-29-12 (FaceFit hybrid): pure helpers of `recsys.experiment_hybrid` on a tiny
+"""Plan 2026-09-29-12 (FaceFit hybrid): pure helpers of `recsys.experiments.experiment_hybrid` on a tiny
 in-memory fixture (3 users x 5 items) - no dataset, no exported model, no full run."""
 import numpy as np
 import pandas as pd
 import pytest
 
 from app.schemas.recommend import FaceShape, FrameShape
-from recsys import experiment_hybrid as eh
-from recsys import face_noise, metrics
+from recsys.experiments import experiment_hybrid as eh
+from recsys.experiments import face_noise
+from recsys.s3_training import metrics
 
 # 3 groups (= users) x 5 candidates, rows interleaved by group on purpose.
 GROUP_POS = np.array([0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2])

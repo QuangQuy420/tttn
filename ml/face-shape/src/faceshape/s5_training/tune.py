@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from faceshape.common import build_parser, parse
-from faceshape.training.shared import (
+from faceshape.s5_training.shared import (
     ALGO_NAMES,
     TRAINED_ALGOS,
     XGB_NOT_INSTALLED,

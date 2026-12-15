@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from recsys import face_noise
+from recsys.experiments import face_noise
 
 SHAPES = [shape.value for shape in face_noise.FACE_SHAPES]
 

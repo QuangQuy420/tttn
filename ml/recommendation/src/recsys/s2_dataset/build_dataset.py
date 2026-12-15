@@ -19,7 +19,7 @@
    and `eval_candidates.parquet` (per test user: every catalog product except that user's
    train/val positives and touched-without-row pairs; the test product keeps its label), columns
    `user_id, product_id, group_id, label, ts, <63 features>`, rows ordered by `group_id`; plus
-   `dataset_meta.json`. Ends by writing the dataset card (`recsys.dataset_card`).
+   `dataset_meta.json`. Ends by writing the dataset card (`recsys.s2_dataset.dataset_card`).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 import pyarrow as pa
 
-from recsys.catalog import CATALOG_SOURCES, DEFAULT_CATALOG_URL, catalog_source_of, load_catalog, to_products
+from recsys.s1_sources.catalog import CATALOG_SOURCES, DEFAULT_CATALOG_URL, catalog_source_of, load_catalog, to_products
 from recsys.common import DATASET_META_JSON, RUN_META_JSON, fail, read_interactions, read_json, write_json, write_table
 
 SPLITS = ("train", "val", "test")
@@ -234,7 +234,7 @@ def build(args: argparse.Namespace) -> Path:
 
 
 def main() -> None:
-    from recsys.dataset_card import write_card
+    from recsys.s2_dataset.dataset_card import write_card
 
     args = build_parser().parse_args()
     out_dir = build(args)

@@ -1,4 +1,4 @@
-"""`faceshape.evaluation.compare` (plan 2026-10-18), main flow only."""
+"""`faceshape.s6_evaluation.compare` (plan 2026-10-18), main flow only."""
 import json
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from faceshape.common import DataPaths
-from faceshape.evaluation import compare
+from faceshape.s6_evaluation import compare
 
 CLASSES = ["OVAL", "ROUND", "SQUARE", "HEART", "DIAMOND", "OBLONG"]
 

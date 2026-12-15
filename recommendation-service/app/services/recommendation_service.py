@@ -5,7 +5,7 @@ Both run the hybrid pipeline of `app/services/ranking_service.py` over the WHOLE
 (`ProductClient.list_catalog`, cached), not only the products tagged with a face shape:
 
 1. Catalog DTOs → `features.Product` (brand NAME, sorted distinct variant colors — same as
-   training `ml/recommendation/src/recsys/catalog.py`).
+   training `ml/recommendation/src/recsys/s1_sources/catalog.py`).
 2. Global `ProductStats`: replay of the last `STATS_WINDOW_DAYS` of interactions in time
    order (popularity) + all-time view/purchase counts and first event date, cached for
    `CATALOG_TTL_SECONDS`. User history: all of the user's interactions, oldest first.

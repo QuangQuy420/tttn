@@ -1,6 +1,6 @@
 """Shared CLI + config + path helpers for the face-shape dataset pipeline steps.
 
-Every step is run as `python -m faceshape.<stage>.<step> --config config.yaml --data-dir data/datasets/full-real`
+Every step is run as `python -m faceshape.<step folder>.<module> --config config.yaml --data-dir data/datasets/full-real`
 from `ml/face-shape/` with `PYTHONPATH=../../face-processing-service:src` (see the Makefile).
 `--data-dir` is one dataset (`interim/` + `processed/`) under `data/datasets/`; `make sample` points it at
 `data/datasets/sample` so the sample run never overwrites the full outputs. Raw images live in

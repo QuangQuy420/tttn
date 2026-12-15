@@ -25,8 +25,8 @@ import pandas as pd
 
 from app.ml.face_features import FEATURE_NAMES, FEATURE_SCHEMA_VERSION
 from faceshape.common import DataPaths, build_parser, fail, parse, require_file
-from faceshape.training.export_report import REPORT_DIR, copy_report
-from faceshape.training.shared import ALGO_NAMES, class_names, label_order, load_calibration, load_tuning, model_path, select_best
+from faceshape.s7_export.export_report import REPORT_DIR, copy_report
+from faceshape.s5_training.shared import ALGO_NAMES, class_names, label_order, load_calibration, load_tuning, model_path, select_best
 
 _LIBRARIES = {"sklearn": "scikit-learn", "numpy": "numpy", "scipy": "scipy", "joblib": "joblib", "xgboost": "xgboost", "mediapipe": "mediapipe"}
 # Run name `v<N>-<data>-<YYYYMMDD>`; the model id must fit `face_analyses.model_version` (String(64)).

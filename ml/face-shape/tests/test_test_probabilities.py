@@ -11,7 +11,7 @@ import pytest
 
 from app.ml.face_features import FEATURE_NAMES, FEATURE_SCHEMA_VERSION
 from faceshape.common import DataPaths
-from faceshape.evaluation import test_probabilities
+from faceshape.s6_evaluation import test_probabilities
 
 CONFIG = Path(__file__).resolve().parents[1] / "config.yaml"
 # config.yaml order is OVAL, ROUND, SQUARE, HEART, DIAMOND, OBLONG; the model uses sorted (sklearn) order.

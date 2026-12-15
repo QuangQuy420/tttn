@@ -41,10 +41,10 @@ def trained(smoke_run, tmp_path_factory: pytest.TempPathFactory) -> SimpleNamesp
     base = tmp_path_factory.mktemp("preference")
     models, reports, export = base / "models", base / "reports", base / "export"
     dataset = ["--dataset-dir", str(smoke_run.dataset)]
-    _run("recsys.train", *dataset, "--models-dir", str(models), "--seed", "42")
-    _run("recsys.evaluate", *dataset, "--models-dir", str(models), "--reports-dir", str(reports), "--seed", "42")
+    _run("recsys.s3_training.train", *dataset, "--models-dir", str(models), "--seed", "42")
+    _run("recsys.s4_evaluation.evaluate", *dataset, "--models-dir", str(models), "--reports-dir", str(reports), "--seed", "42")
     _run(
-        "recsys.export", *dataset, "--models-dir", str(models), "--reports-dir", str(reports),
+        "recsys.s5_export.export", *dataset, "--models-dir", str(models), "--reports-dir", str(reports),
         "--run-name", RUN_NAME, "--export-dir", str(export),
     )
     return SimpleNamespace(
@@ -133,7 +133,7 @@ def test_export_writes_two_files_with_a_face_free_card_that_scores_ac9_ac10(trai
 def test_export_refuses_a_bad_run_name(trained, tmp_path):
     """Error case: run name must look like v<N>-<data>-<YYYYMMDD>; nothing is written."""
     result = _run(
-        "recsys.export", "--dataset-dir", str(trained.dataset), "--models-dir", str(trained.models),
+        "recsys.s5_export.export", "--dataset-dir", str(trained.dataset), "--models-dir", str(trained.models),
         "--reports-dir", str(trained.reports), "--run-name", "Latest", "--export-dir", str(tmp_path / "out"),
         check=False,
     )
@@ -148,7 +148,7 @@ def test_export_refuses_an_oversized_report_file_and_drops_the_version_ac24(trai
     (reports / "figures" / "big.png").write_bytes(b"\0" * (1024**2 + 1))
     out = tmp_path / "out"
     result = _run(
-        "recsys.export", "--dataset-dir", str(trained.dataset), "--models-dir", str(trained.models),
+        "recsys.s5_export.export", "--dataset-dir", str(trained.dataset), "--models-dir", str(trained.models),
         "--reports-dir", str(reports), "--run-name", RUN_NAME, "--export-dir", str(out),
         check=False,
     )
@@ -181,7 +181,7 @@ def test_export_report_copies_hybrid_files_only_for_the_same_model_ac24(tmp_path
     (hybrid / "figures" / "ndcg_vs_alpha.png").write_bytes(b"png")
 
     result = _run(
-        "recsys.export_report", "--version", version, "--reports-dir", str(reports),
+        "recsys.s5_export.export_report", "--version", version, "--reports-dir", str(reports),
         "--hybrid-dir", str(hybrid), "--export-dir", str(tmp_path / "export"),
     )
 

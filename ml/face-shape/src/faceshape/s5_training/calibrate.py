@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 
 from faceshape.common import build_parser, fail, parse
-from faceshape.training.shared import (
+from faceshape.s5_training.shared import (
     ALGO_NAMES,
     build_estimator,
     class_names,

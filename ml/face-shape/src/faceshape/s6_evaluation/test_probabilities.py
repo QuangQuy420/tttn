@@ -16,8 +16,8 @@ import numpy as np
 import pandas as pd
 
 from faceshape.common import build_parser, fail, parse, require_file
-from faceshape.evaluation.evaluate import compute_metrics
-from faceshape.training.shared import TRAINED_ALGOS, class_names, label_order, load_dataset, model_path, xy
+from faceshape.s6_evaluation.evaluate import compute_metrics
+from faceshape.s5_training.shared import TRAINED_ALGOS, class_names, label_order, load_dataset, model_path, xy
 
 
 def _saved_confusion(path: Path, classes: list[str]) -> np.ndarray:
