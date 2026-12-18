@@ -349,6 +349,7 @@ export function useFaceTracking({
         latencyStats.push(latencyMs);
         fpsMeter.tick(t0);
 
+        // clear old canvas content before drawing new frame
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         const smoother = smootherRef.current;
@@ -392,6 +393,7 @@ export function useFaceTracking({
           const overlayImage = overlayImageRef.current;
           if (out.pose && overlayImage?.complete && overlayImage.naturalWidth > 0) {
             const alpha = out.alpha * (out.pose.visible ? 1 : TURNED_AWAY_ALPHA);
+            // draw the glasses overlay at the smoothed pose (un-mirrored pixel space)
             drawGlasses(ctx, overlayImage, out.pose, alpha);
           }
         }
