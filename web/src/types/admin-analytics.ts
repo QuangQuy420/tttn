@@ -224,6 +224,27 @@ export interface PreferenceTrainingData {
   seeds: Record<string, unknown> | null;
 }
 
+// `report/public_validation.json`: the ranking protocol re-run on public real behavior logs.
+export interface PublicValidationDataset {
+  key: string;
+  name: string;
+  citation: string | null;
+  users: number | null;
+  items: number | null;
+  events: number | null;
+  testUsers: number | null;
+  featureCount: number | null;
+  pValueVsPopularity: number | null;
+  rows: PreferenceComparisonRow[];
+}
+
+export interface PublicValidation {
+  generatedAt: string | null;
+  protocol: string | null;
+  note: string | null;
+  datasets: PublicValidationDataset[];
+}
+
 // Card-derived values are null when the card lacks the key.
 export interface PreferenceModelDetail {
   version: string;
@@ -246,6 +267,8 @@ export interface PreferenceModelDetail {
   // Current service ranking settings, not part of the card.
   ranking: { alpha: number; beta: number; preferenceNorm: PreferenceNorm };
   report: PreferenceModelReport | null;
+  // Absent on older services; null when the version has no public_validation.json.
+  publicValidation?: PublicValidation | null;
 }
 
 export interface AnalyticsRange {

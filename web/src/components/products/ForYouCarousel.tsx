@@ -84,7 +84,12 @@ export function ForYouCarousel({ products, heading }: ForYouCarouselProps) {
       </div>
       <div ref={trackRef} className="for-you__track">
         {products.map((product) => (
-          <RecommendationCard key={product.id} product={product} showScores={showScores} />
+          <RecommendationCard
+            key={product.id}
+            product={product}
+            showScores={showScores}
+            showReasons={false}
+          />
         ))}
       </div>
     </>

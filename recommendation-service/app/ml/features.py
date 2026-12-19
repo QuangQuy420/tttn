@@ -147,7 +147,7 @@ def _normalized(weights: dict[str, float]) -> dict[str, float]:
         return {}
     return {key: value / total for key, value in weights.items()}
 
-
+# gu of user
 def _cosine(a: np.ndarray, b: np.ndarray) -> float:
     norm = float(np.linalg.norm(a) * np.linalg.norm(b))
     if norm == 0.0:
@@ -177,9 +177,15 @@ def apply_unlike_cancellation(events: Iterable[Event]) -> list[Event]:
 
 
 def build_user_profile(
-    events_before_t: Iterable[Event], catalog: Mapping[str, Product], now: datetime
+    events_before_t: Iterable[Event],
+    catalog: Mapping[str, Product],
+    now: datetime,
+    decay_likes: bool = True,
 ) -> UserProfile:
-    """Decay-weighted taste profile of one user from their events before `now`."""
+    """Decay-weighted taste profile of one user from their events before `now`.
+
+    A LIKE left after UNLIKE cancellation is still in the wishlist. `decay_likes=False` keeps
+    such a LIKE at full weight, as a standing preference instead of an old event."""
     past = [e for e in events_before_t if e.occurred_at < now]
     kept = [e for e in apply_unlike_cancellation(past) if e.product_id in catalog]
 
@@ -196,12 +202,14 @@ def build_user_profile(
             n_products=0,
             has_history=0,
         )
-
+    """math gu"""
     products = [catalog[e.product_id] for e in kept]
     dt = np.array([_days_between(now, e.occurred_at) for e in kept])
     weights = np.array([EVENT_WEIGHTS[e.event_type] for e in kept])
     decayed = weights * np.exp(-dt / TAU_DAYS)
-
+    if not decay_likes:
+        decayed = np.where([e.event_type == LIKE for e in kept], weights, decayed)
+   
     shape_idx = np.array([_index_of(_SHAPE_INDEX, p.frame_shape, "frame_shape") for p in products])
     shape_raw = np.bincount(shape_idx, weights=decayed, minlength=len(FRAME_SHAPES))
 

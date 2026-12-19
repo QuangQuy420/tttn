@@ -20,6 +20,8 @@ export function drawGlasses(
   const h = (pose.width * img.naturalHeight) / img.naturalWidth;
   ctx.save();
   ctx.globalAlpha = alpha;
+  // Glasses images are shrunk a lot on the face; the default quality leaves jagged thin rims.
+  ctx.imageSmoothingQuality = "high";
   ctx.translate(pose.cx, pose.cy);
   ctx.rotate(pose.roll);
   ctx.scale(Math.max(Math.cos(pose.yaw), MIN_COS_YAW), 1);

@@ -8,6 +8,7 @@ module-level singleton, so tests can override it. Mirrors
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,6 +59,14 @@ class Settings(BaseSettings):
     # Defaults `rank`, 0.6 / 0.4 are a product choice (keep face shape relevant), not the
     # val-selected config (`none`, 0.995 / 0.005) — see ml/recommendation/reports/hybrid/SUMMARY.md.
     PREFERENCE_NORM: Literal["none", "rank"] = "rank"
+    # Share of FinalScore given to "similar to a product in the user's wishlist" (see
+    # app/ml/like_similarity.py); α and β shrink by the same factor. Above 0, wishlist items
+    # also stop decaying in the taste profile. 0 = off. Chosen on val, see
+    # ml/recommendation/reports/calibrated/COMPARISON.md section 8.
+    RANK_LIKE: float = 0.0
+    # First places of "for you" kept for the product closest to each of the latest N likes (see
+    # `ranking_service.like_slots`). 0 = off. A product choice, not tuned: section 10 there.
+    RANK_LIKE_SLOTS: int = Field(default=3, ge=0)
     # Folder under `models/preference/` to load at startup (see app/core/model_registry.py).
     # Empty = legacy mode: no model is loaded, preference = popularity, α=0.
     PREFERENCE_MODEL_VERSION: str = ""

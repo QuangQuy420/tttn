@@ -126,6 +126,37 @@ class PreferenceReportDto(BaseModel):
     images: list[ReportImageDto]
 
 
+class PublicValidationRowDto(BaseModel):
+    key: str
+    valNdcgAt10: float | None
+    ndcgAt10: MetricCiDto
+    hitRateAt10: MetricCiDto
+    isBest: bool
+
+
+class PublicValidationDatasetDto(BaseModel):
+    key: str
+    name: str
+    citation: str | None
+    users: int | None
+    items: int | None
+    events: int | None
+    testUsers: int | None
+    featureCount: int | None
+    pValueVsPopularity: float | None
+    rows: list[PublicValidationRowDto]
+
+
+class PublicValidationDto(BaseModel):
+    """`report/public_validation.json`: the same ranking protocol re-run on public real
+    behavior logs (Taobao KDD 2018, Tmall IJCAI-15) - a side experiment, not this model."""
+
+    generatedAt: str | None
+    protocol: str | None
+    note: str | None
+    datasets: list[PublicValidationDatasetDto]
+
+
 class PreferenceModelDetailDto(BaseModel):
     """Card fields passed through; `report` is null when the version has no report images."""
 
@@ -148,6 +179,7 @@ class PreferenceModelDetailDto(BaseModel):
     libraryVersions: dict[str, Any] | None
     ranking: RankingSettingsDto
     report: PreferenceReportDto | None
+    publicValidation: PublicValidationDto | None = None
 
 
 class ReportFileDto(BaseModel):

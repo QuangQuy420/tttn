@@ -8,6 +8,7 @@ import { ImageWithFallback } from "@/components/common/ImageWithFallback";
 import { LoadingState } from "@/components/common/LoadingState";
 import { useDebugFlag } from "@/hooks/useDebugFlag";
 import { useFaceTracking } from "@/hooks/useFaceTracking";
+import { useForYouRecommendations } from "@/hooks/useForYouRecommendations";
 import { useProductBySlug } from "@/hooks/useProduct";
 import { useProducts } from "@/hooks/useProducts";
 import { useTrackTryOn } from "@/hooks/useTrackTryOn";
@@ -15,6 +16,9 @@ import { pickTryOnImage } from "@/lib/productImages";
 import { DEFAULT_FILTER_PARAMS } from "@/lib/vto/oneEuro";
 import type { OneEuroParams, SmoothingMode } from "@/lib/vto/oneEuro";
 import { widthFactorFor } from "@/lib/vto/pose";
+import { SwatchCaption } from "@/components/products/SwatchCaption";
+import { useFrameImage } from "@/hooks/useFrameImage";
+import { resolveTryOnOverlay } from "@/lib/vto/tryOnOverlay";
 
 interface TryOnPageProps {
   // Omitted for the camera-first landing state (nav's "Thử Kính" tab, no product chosen yet) —
@@ -67,12 +71,17 @@ export function TryOnPage({ slug }: TryOnPageProps) {
   // across a pick/switch instead of re-requesting camera permission each time.
   const [activeSlug, setActiveSlug] = useState<string | null>(slug ?? null);
   const { product, isLoading, error } = useProductBySlug(activeSlug);
-  const { products: otherProducts } = useProducts({ limit: SWITCHER_LIMIT });
+  // The strip shows the AI picks of the logged-in user (one extra, since the frame on screen is
+  // left out); the newest products stand in when logged out or when the request fails.
+  const forYou = useForYouRecommendations(SWITCHER_LIMIT + 1);
+  const { products: newestProducts } = useProducts({ limit: SWITCHER_LIMIT });
+  const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [isAddToCartOpen, setIsAddToCartOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const thumbnail = product ? pickTryOnImage(product) : undefined;
+  const overlay = product ? resolveTryOnOverlay(product, selectedColor) : null;
+  const frameImage = useFrameImage(overlay);
 
   // `?debug=1` shows the FPS/latency/yaw panel, the smoothing controls and the benchmark button.
   const debug = useDebugFlag();
@@ -99,7 +108,8 @@ export function TryOnPage({ slug }: TryOnPageProps) {
   const { status, errorMessage, stats, isBenchmarking, startBenchmark } = useFaceTracking({
     videoRef,
     canvasRef,
-    overlayImageUrl: thumbnail?.imageUrl ?? null,
+    overlayImageUrl: frameImage,
+    anchors: overlay?.anchors,
     // Camera-first (Q: "Thử Kính" nav tab): the camera starts right away even with no frame
     // picked yet — useFaceTracking already no-ops the draw step whenever overlayImageUrl is
     // null, so this just shows a plain live tracking preview until a frame is chosen. It waits
@@ -137,7 +147,11 @@ export function TryOnPage({ slug }: TryOnPageProps) {
     ? errorMessage
     : STATUS_HINTS[status];
 
-  const switchableProducts = otherProducts.filter((item) => item.slug !== activeSlug);
+  const isPersonalized = forYou.items.length > 0;
+  const otherProducts = isPersonalized ? forYou.items : forYou.isLoading ? [] : newestProducts;
+  const switchableProducts = otherProducts
+    .filter((item) => item.slug !== activeSlug)
+    .slice(0, SWITCHER_LIMIT);
 
   return (
     <section aria-labelledby="try-on-heading" className="face-analysis">
@@ -220,6 +234,30 @@ export function TryOnPage({ slug }: TryOnPageProps) {
             {hint}
           </p>
         )}
+        {overlay?.note && <p className="try-on__hint">{overlay.note}</p>}
+        {overlay && overlay.colors.length > 1 && (
+          <ul className="product-detail__swatches try-on__colors" aria-label="Màu gọng">
+            {overlay.colors.map(({ color, hex }, index) => {
+              const isSelected = selectedColor ? color === selectedColor : index === 0;
+              return (
+                <li key={color} className="swatch-item">
+                  <button
+                    type="button"
+                    className={`swatch swatch--selectable${isSelected ? " swatch--selected" : ""}`}
+                    style={{ backgroundColor: hex }}
+                    aria-pressed={isSelected}
+                    aria-label={color}
+                    title={color}
+                    onClick={() => setSelectedColor(color)}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {overlay && overlay.colors.length > 1 && (
+          <SwatchCaption selectedColor={selectedColor ?? overlay.colors[0].color} />
+        )}
         {product && (
           <div className="product-detail__actions try-on__actions">
             <button
@@ -241,7 +279,11 @@ export function TryOnPage({ slug }: TryOnPageProps) {
       {switchableProducts.length > 0 && (
         <div className="face-analysis__card">
           <p className="face-analysis__section-label">
-            {product ? "Thử sản phẩm khác" : "Chọn 1 gọng kính để thử"}
+            {isPersonalized
+              ? "Gợi ý dành cho bạn"
+              : product
+                ? "Thử sản phẩm khác"
+                : "Chọn 1 gọng kính để thử"}
           </p>
           {switchError && (
             <p role="status" className="try-on__hint">
@@ -256,7 +298,10 @@ export function TryOnPage({ slug }: TryOnPageProps) {
                   key={item.id}
                   type="button"
                   className="try-on__switcher-item"
-                  onClick={() => setActiveSlug(item.slug)}
+                  onClick={() => {
+                    setActiveSlug(item.slug);
+                    setSelectedColor(null);
+                  }}
                   aria-label={`Thử kính ${item.name}`}
                 >
                   {itemThumbnail ? (

@@ -123,7 +123,7 @@ def make_estimator(family: str, params: dict[str, Any], seed: int):
         return XGBClassifier(objective="binary:logistic", random_state=seed, n_jobs=-1, **XGB_FIXED, **params)
     if family == "xgbrank":
         from xgboost import XGBRanker
-
+        
         return XGBRanker(objective="rank:ndcg", random_state=seed, n_jobs=-1, **XGB_FIXED, **params)
     raise ValueError(f"unknown family {family!r}")
 

@@ -9,7 +9,8 @@ import { FpsMeter, RollingStats, toCsv, toJson } from "@/lib/vto/metrics";
 import type { BenchmarkFrame } from "@/lib/vto/metrics";
 import { DEFAULT_EMA_ALPHA, DEFAULT_FILTER_PARAMS, PoseSmoother } from "@/lib/vto/oneEuro";
 import type { OneEuroParams, SmoothingMode } from "@/lib/vto/oneEuro";
-import { computeGlassesPose, DEFAULT_WIDTH_FACTOR, yawFromMatrix } from "@/lib/vto/pose";
+import { anchorYOf, computeGlassesPose, DEFAULT_WIDTH_FACTOR, yawFromMatrix } from "@/lib/vto/pose";
+import type { FrameAnchors } from "@/lib/vto/tryOnOverlay";
 import type { GlassesPose } from "@/lib/vto/pose";
 import { LostFaceTracker } from "@/lib/vto/tracking";
 
@@ -37,6 +38,7 @@ interface UseFaceTrackingOptions {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   overlayImageUrl: string | null;
+  anchors?: FrameAnchors | null;
   enabled: boolean;
   smoothing?: SmoothingMode;
   // Must be referentially stable (state or a module constant) — a new object rebuilds the smoother.
@@ -91,6 +93,7 @@ export function useFaceTracking({
   videoRef,
   canvasRef,
   overlayImageUrl,
+  anchors = null,
   enabled,
   smoothing = "oneEuro",
   filterParams = DEFAULT_FILTER_PARAMS,
@@ -109,11 +112,13 @@ export function useFaceTracking({
   const smoothingRef = useRef(smoothing);
   const filterParamsRef = useRef(filterParams);
   const widthFactorRef = useRef(widthFactor);
+  const anchorsRef = useRef(anchors);
   const debugRef = useRef(debug);
   useEffect(() => {
     smoothingRef.current = smoothing;
     filterParamsRef.current = filterParams;
     widthFactorRef.current = widthFactor;
+    anchorsRef.current = anchors;
     debugRef.current = debug;
   });
 
@@ -366,6 +371,7 @@ export function useFaceTracking({
             rawPose = computeGlassesPose(result.faceLandmarks[0], canvas.width, canvas.height, {
               widthFactor: widthFactorRef.current,
               yaw: matrix ? yawFromMatrix(matrix.data) : undefined,
+              anchors: anchorsRef.current,
             });
             lastYaw = rawPose.yaw;
           }
@@ -392,7 +398,7 @@ export function useFaceTracking({
           const overlayImage = overlayImageRef.current;
           if (out.pose && overlayImage?.complete && overlayImage.naturalWidth > 0) {
             const alpha = out.alpha * (out.pose.visible ? 1 : TURNED_AWAY_ALPHA);
-            drawGlasses(ctx, overlayImage, out.pose, alpha);
+            drawGlasses(ctx, overlayImage, out.pose, alpha, anchorYOf(anchorsRef.current));
           }
         }
 

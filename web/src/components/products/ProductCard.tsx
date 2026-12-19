@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
-import { ImageWithFallback } from "@/components/common/ImageWithFallback";
+import { ProductCardImage } from "@/components/products/ProductCardImage";
 import { RatingStars } from "@/components/reviews/RatingStars";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
+import { isReferenceColor } from "@/lib/format/color";
 import { formatPriceVnd } from "@/lib/format/price";
 import { formatFrameShapeVi } from "@/lib/labels";
+import { frameColors } from "@/lib/vto/frameSpec";
 import type { Product } from "@/types/product";
 
 interface ProductCardProps {
@@ -13,23 +15,21 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const thumbnail = product.images.find((image) => image.isThumbnail) ?? product.images[0];
+  const colors = frameColors(product).filter(({ color }) => !isReferenceColor(color));
   const [isAddToCartOpen, setIsAddToCartOpen] = useState(false);
 
   return (
     <div className="product-card">
       <Link href={`/products/${product.slug}`} className="product-card__link">
-        {thumbnail ? (
-          <ImageWithFallback
-            src={thumbnail.imageUrl}
-            alt={product.name}
-            className="product-card__image"
-            placeholderClassName="product-card__image product-card__image--placeholder"
-          />
-        ) : (
-          <div className="product-card__image product-card__image--placeholder" />
-        )}
+        <ProductCardImage product={product} />
         <div className="product-card__body">
+          {colors.length > 0 && (
+            <ul className="product-card__colors" aria-label="Màu có bán">
+              {colors.map(({ color, hex }) => (
+                <li key={color} title={color} aria-label={color} style={{ backgroundColor: hex }} />
+              ))}
+            </ul>
+          )}
           <h3 className="product-card__name">{product.name}</h3>
           <p className="product-card__shape">{formatFrameShapeVi(product.frameShape)}</p>
           {product.reviewCount != null && product.reviewCount > 0 && (

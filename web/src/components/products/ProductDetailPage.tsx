@@ -10,7 +10,8 @@ import { ProductReviews } from "@/components/reviews/ProductReviews";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { useProductBySlug } from "@/hooks/useProduct";
 import { useTrackProductView } from "@/hooks/useTrackProductView";
-import { getColorSwatch } from "@/lib/format/color";
+import { getColorSwatch, realColorsFirst } from "@/lib/format/color";
+import { SwatchCaption } from "./SwatchCaption";
 import { formatPriceVnd } from "@/lib/format/price";
 import {
   formatFrameShapeVi,
@@ -55,6 +56,7 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
       : getColorSwatch(variant.color);
     colors.push({ color: variant.color, hex: swatch.hex, isKnown: swatch.isKnown });
   }
+  colors.sort((a, b) => realColorsFirst(a.color, b.color));
 
   // FR6/AC7: when a color is selected, prefer images belonging to a variant of that color;
   // fall back to the base product's own images (variantId === null) when that variant has none.
@@ -184,6 +186,9 @@ export function ProductDetailPage({ slug }: ProductDetailPageProps) {
                 })}
               </ul>
             )}
+            <SwatchCaption
+              selectedColor={selectedColor ?? (colors.length === 1 ? colors[0].color : null)}
+            />
           </section>
 
           <div className="product-detail__actions">

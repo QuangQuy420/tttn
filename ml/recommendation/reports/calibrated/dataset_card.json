@@ -1,0 +1,222 @@
+{
+  "dataset_dir": "data\\sim_calibrated\\dataset",
+  "dataset_meta": {
+    "catalog_source": "api",
+    "feature_schema_version": "rec-v1",
+    "n_catalog_products": 260,
+    "n_dropped": 0,
+    "n_events_used": 259357,
+    "n_negatives_per_positive": 20,
+    "price_band_edges": [
+      349000.0,
+      475000.0,
+      1177500.0
+    ],
+    "seed": 42
+  },
+  "feature_names_containing_face": [],
+  "feature_schema_version": "rec-v1",
+  "features_match_schema": true,
+  "interactions": "data\\sim_calibrated\\interactions.parquet",
+  "interactions_stats": {
+    "events_by_source": {
+      "simulator": 259357
+    },
+    "events_by_type": {
+      "ADD_TO_CART": 11040,
+      "LIKE": 12299,
+      "PURCHASE": 3906,
+      "TRY_ON": 61886,
+      "UNLIKE": 67,
+      "VIEW": 170159
+    },
+    "events_per_user": {
+      "mean": 134.45,
+      "median": 103.0,
+      "p10": 23.0,
+      "p90": 278.0
+    },
+    "funnel": {
+      "counts": {
+        "ADD_TO_CART": 11040,
+        "LIKE": 12299,
+        "PURCHASE": 3906,
+        "TRY_ON": 61886,
+        "VIEW": 170159
+      },
+      "step_ratio": {
+        "ADD_TO_CART/LIKE": 0.8976,
+        "LIKE/TRY_ON": 0.1987,
+        "PURCHASE/ADD_TO_CART": 0.3538,
+        "TRY_ON/VIEW": 0.3637
+      },
+      "strictly_decreasing": true
+    },
+    "n_events": 259357,
+    "n_pairs": 116104,
+    "n_products_interacted": 260,
+    "n_users": 1929,
+    "sparsity": 0.7685,
+    "time_range": [
+      "2026-06-01T00:01:07.388895+00:00",
+      "2026-08-30T00:25:29.569430+00:00"
+    ]
+  },
+  "n_features": 63,
+  "personas": {
+    "drifted_share": 0.2025,
+    "face_shape_shares": {
+      "DIAMOND": 0.076,
+      "HEART": 0.15,
+      "OBLONG": 0.122,
+      "OVAL": 0.3065,
+      "ROUND": 0.2005,
+      "SQUARE": 0.145
+    },
+    "gamma_histogram": [
+      {
+        "bin": "[0.0, 0.1)",
+        "count": 153
+      },
+      {
+        "bin": "[0.1, 0.2)",
+        "count": 211
+      },
+      {
+        "bin": "[0.2, 0.3)",
+        "count": 214
+      },
+      {
+        "bin": "[0.3, 0.4)",
+        "count": 204
+      },
+      {
+        "bin": "[0.4, 0.5)",
+        "count": 229
+      },
+      {
+        "bin": "[0.5, 0.6)",
+        "count": 206
+      },
+      {
+        "bin": "[0.6, 0.7)",
+        "count": 234
+      },
+      {
+        "bin": "[0.7, 0.8)",
+        "count": 205
+      },
+      {
+        "bin": "[0.8, 0.9)",
+        "count": 181
+      },
+      {
+        "bin": "[0.9, 1.0]",
+        "count": 163
+      }
+    ],
+    "gamma_share_above_0_85": 0.124,
+    "gamma_share_below_0_15": 0.1335,
+    "gamma_shares_ok": true,
+    "gender_shares": {
+      "FEMALE": 0.488,
+      "MALE": 0.512
+    },
+    "n_personas": 2000
+  },
+  "run_meta": {
+    "catalog_source": "api",
+    "days": 90,
+    "n_events": 259357,
+    "seed": 42,
+    "start_date": "2026-06-01T00:00:00+00:00",
+    "users": 2000
+  },
+  "splits": {
+    "eval_candidates": {
+      "groups": 1925,
+      "labels": {
+        "0": 384403,
+        "1": 1222,
+        "2": 563,
+        "3": 100,
+        "4": 40
+      },
+      "negatives_per_group": {
+        "max": 257,
+        "mean": 199.69,
+        "min": 47
+      },
+      "positives_per_group": [
+        1,
+        1
+      ],
+      "rows": 386328,
+      "users": 1925
+    },
+    "test": {
+      "groups": 1925,
+      "labels": {
+        "0": 38500,
+        "1": 1222,
+        "2": 563,
+        "3": 100,
+        "4": 40
+      },
+      "negatives_per_group": {
+        "max": 20,
+        "mean": 20.0,
+        "min": 20
+      },
+      "positives_per_group": [
+        1,
+        1
+      ],
+      "rows": 40425,
+      "users": 1925
+    },
+    "train": {
+      "groups": 112254,
+      "labels": {
+        "0": 2245080,
+        "1": 66335,
+        "2": 35196,
+        "3": 6917,
+        "4": 3806
+      },
+      "negatives_per_group": {
+        "max": 20,
+        "mean": 20.0,
+        "min": 20
+      },
+      "positives_per_group": [
+        1,
+        1
+      ],
+      "rows": 2357334,
+      "users": 1929
+    },
+    "val": {
+      "groups": 1925,
+      "labels": {
+        "0": 38500,
+        "1": 1173,
+        "2": 575,
+        "3": 117,
+        "4": 60
+      },
+      "negatives_per_group": {
+        "max": 20,
+        "mean": 20.0,
+        "min": 20
+      },
+      "positives_per_group": [
+        1,
+        1
+      ],
+      "rows": 40425,
+      "users": 1925
+    }
+  },
+  "warnings": []
+}

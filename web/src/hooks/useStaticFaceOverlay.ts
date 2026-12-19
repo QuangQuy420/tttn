@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { FaceLandmarker, FaceLandmarkerResult, NormalizedLandmark } from "@mediapipe/tasks-vision";
 import { drawGlasses, TURNED_AWAY_ALPHA } from "@/lib/vto/draw";
 import { createFaceLandmarker } from "@/lib/vto/mediapipe";
-import { computeGlassesPose, yawFromMatrix } from "@/lib/vto/pose";
+import { anchorYOf, computeGlassesPose, yawFromMatrix } from "@/lib/vto/pose";
+import type { FrameAnchors } from "@/lib/vto/tryOnOverlay";
 
 export type StaticFaceOverlayStatus =
   | "idle"
@@ -18,6 +19,7 @@ export type StaticFaceOverlayStatus =
 interface UseStaticFaceOverlayOptions {
   photoUrl: string | null;
   overlayImageUrl: string | null;
+  anchors?: FrameAnchors | null;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
 }
 
@@ -33,6 +35,7 @@ interface UseStaticFaceOverlayResult {
 export function useStaticFaceOverlay({
   photoUrl,
   overlayImageUrl,
+  anchors,
   canvasRef,
 }: UseStaticFaceOverlayOptions): UseStaticFaceOverlayResult {
   const [status, setStatus] = useState<StaticFaceOverlayStatus>("idle");
@@ -65,8 +68,9 @@ export function useStaticFaceOverlay({
       // RecommendedProduct has no frameWidthMm. Single frame, so no smoothing and no hold.
       const pose = computeGlassesPose(landmarks, canvas.width, canvas.height, {
         yaw: yawRef.current,
+        anchors,
       });
-      drawGlasses(ctx, overlayImage, pose, pose.visible ? 1 : TURNED_AWAY_ALPHA);
+      drawGlasses(ctx, overlayImage, pose, pose.visible ? 1 : TURNED_AWAY_ALPHA, anchorYOf(anchors));
     }
   }
 

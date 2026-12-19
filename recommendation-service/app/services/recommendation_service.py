@@ -12,8 +12,8 @@ Both run the hybrid pipeline of `app/services/ranking_service.py` over the WHOLE
    ORM rows become `features.Event` with `str` ids (catalog keys are `str`).
 3. Candidates = catalog minus request filters (`POST /recommend`) or minus purchased
    products (`for-you`). The profile always sees the full catalog.
-4. `final = α·preference + β·faceFit` with the effective weights; for-you then applies the
-   diversity caps and logs one impression row.
+4. `final = α·preference + β·faceFit` with the effective weights; for-you then puts the
+   products closest to the latest likes first (`RANK_LIKE_SLOTS`), applies the diversity caps and logs one impression row.
 
 Behavior store (DB) failures: `for-you` raises `BehaviorStoreUnavailableError` (→ 503);
 `POST /recommend` degrades to no personalization and popularity 0 (it worked without the
@@ -35,7 +35,10 @@ from app.core.model_registry import PreferenceModel, get_preference_model
 from app.core.ttl_cache import TtlCache
 from app.db.models import BehaviorEventType
 from app.ml import features as F
+from app.ml.colors import model_colors
 from app.ml.face_fit import one_hot
+from app.ml.hybrid import like_weights
+from app.ml.like_similarity import to_like_item, wishlist_ids
 from app.repositories.face_analysis_client import (
     FaceAnalysisSummary,
     IFaceAnalysisClient,
@@ -65,6 +68,7 @@ from app.services.ranking_service import (
     ScoredProduct,
     diversify,
     effective_weights,
+    like_slots,
     rank,
 )
 
@@ -111,6 +115,7 @@ class RecommendationService:
         self, request: RecommendRequest, user_id: UUID | None = None
     ) -> ApiResponse[list[RecommendedProductDto]]:
         dtos, catalog = _to_catalog(await self._product_client.list_catalog())
+        like_items = {pid: to_like_item(dto) for pid, dto in dtos.items()}
         candidate_ids = [pid for pid, dto in dtos.items() if _matches_filters(request, dto)]
 
         try:
@@ -137,6 +142,8 @@ class RecommendationService:
             alpha,
             beta,
             self._settings.PREFERENCE_NORM,
+            like_items,
+            self._settings.RANK_LIKE,
         )
 
         start = (request.page - 1) * request.limit
@@ -151,6 +158,7 @@ class RecommendationService:
         self, user_id: UUID, limit: int, face_analysis_id: UUID | None
     ) -> ApiResponse[ForYouResponse]:
         dtos, catalog = _to_catalog(await self._product_client.list_catalog())
+        like_items = {pid: to_like_item(dto) for pid, dto in dtos.items()}
 
         try:
             stats = await self._product_stats()
@@ -191,6 +199,8 @@ class RecommendationService:
             alpha,
             beta,
             self._settings.PREFERENCE_NORM,
+            like_items,
+            self._settings.RANK_LIKE,
         )
         top = diversify(
             ranked,
@@ -198,6 +208,12 @@ class RecommendationService:
             limit,
             self._settings.MAX_PER_FRAME_SHAPE,
             self._settings.MAX_PER_BRAND,
+            reserved=like_slots(ranked, events, like_items, self._settings.RANK_LIKE_SLOTS),
+        )
+        # Report the weights really used: an empty wishlist leaves the like term out.
+        has_likes = any(pid in like_items for pid in wishlist_ids(events))
+        alpha, beta, like = like_weights(
+            alpha, beta, self._settings.RANK_LIKE if has_likes else 0.0
         )
         model_version = self._model[1].get("version") if self._model is not None else None
 
@@ -210,6 +226,7 @@ class RecommendationService:
                 modelVersion=model_version,
                 alpha=alpha,
                 beta=beta,
+                likeWeight=like,
             )
         )
 
@@ -258,6 +275,7 @@ class RecommendationService:
                             "preference": item.preference,
                             "faceFit": item.face_fit,
                             "final": item.final,
+                            "likeSimilarity": item.like_similarity,
                         }
                         for item in items
                     },
@@ -299,7 +317,7 @@ def _to_catalog(
             material_type=dto.materialType,
             gender_target=dto.genderTarget.value,
             base_price=float(dto.basePrice),
-            colors=tuple(sorted({variant.color for variant in dto.variants if variant.color})),
+            colors=tuple(model_colors(variant.color for variant in dto.variants)),
         )
         for dto in products
     }
@@ -332,6 +350,7 @@ def _to_dto(dto: CatalogProductDto, item: ScoredProduct) -> RecommendedProductDt
         preferenceScore=item.preference,
         faceFitScore=item.face_fit,
         finalScore=item.final,
+        likeSimilarity=item.like_similarity,
         reasons=list(item.reasons),
     )
 

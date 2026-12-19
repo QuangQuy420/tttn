@@ -140,6 +140,7 @@ def test_for_you_passes_user_limit_and_face_analysis_to_the_service_AC2() -> Non
             "modelVersion": "v-test",
             "alpha": 0.6,
             "beta": 0.0,
+                "likeWeight": 0.0,
         },
     }
     assert fake.calls == [("for_you", UUID(_USER_ID), 5, UUID(_ANALYSIS_ID))]

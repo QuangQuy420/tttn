@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AddToCartModal } from "@/components/cart/AddToCartModal";
-import { ImageWithFallback } from "@/components/common/ImageWithFallback";
+import { ProductCardImage } from "@/components/products/ProductCardImage";
 import { WishlistButton } from "@/components/wishlist/WishlistButton";
 import { ApiError, getProductById } from "@/lib/api";
 import { formatPriceVnd } from "@/lib/format/price";
@@ -21,6 +21,8 @@ interface RecommendationCardProps {
   onTryOnPhoto?: (product: RecommendedProduct) => void;
   // Debug view (`?debug=1`, read by RecommendationGrid): Preference/FaceFit score bars.
   showScores?: boolean;
+  // The "Dành cho bạn" list leaves the "why recommended" chips out.
+  showReasons?: boolean;
 }
 
 const MAX_REASONS = 2;
@@ -45,9 +47,9 @@ export function RecommendationCard({
   product,
   onTryOnPhoto,
   showScores = false,
+  showReasons = true,
 }: RecommendationCardProps) {
-  const thumbnail = product.images.find((image) => image.isThumbnail) ?? product.images[0];
-  const reasons = product.reasons.slice(0, MAX_REASONS);
+  const reasons = showReasons ? product.reasons.slice(0, MAX_REASONS) : [];
 
   // AddToCartModal needs variants (for color/size selection), which RecommendedProduct doesn't
   // carry — fetch the full Product on demand when the user actually asks to add to cart, rather
@@ -78,16 +80,7 @@ export function RecommendationCard({
   return (
     <div className="product-card">
       <Link href={`/products/${product.slug}`} className="product-card__link">
-        {thumbnail ? (
-          <ImageWithFallback
-            src={thumbnail.imageUrl}
-            alt={product.name}
-            className="product-card__image"
-            placeholderClassName="product-card__image product-card__image--placeholder"
-          />
-        ) : (
-          <div className="product-card__image product-card__image--placeholder" />
-        )}
+        <ProductCardImage product={product} />
         <div className="product-card__body">
           <h3 className="product-card__name">{product.name}</h3>
           <p className="product-card__shape">{formatFrameShapeVi(product.frameShape)}</p>

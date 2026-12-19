@@ -5,7 +5,7 @@ import { ApiError, addCartItem } from "@/lib/api";
 import { dispatchCartChange } from "@/hooks/useCart";
 import { useProduct } from "@/hooks/useProduct";
 import { getAccessToken } from "@/lib/auth/session";
-import { getColorSwatch } from "@/lib/format/color";
+import { getColorSwatch, realColorsFirst } from "@/lib/format/color";
 import type { Product } from "@/types/product";
 
 // Matches order-service's CartServiceImpl.MAX_ITEM_QUANTITY (99) — see
@@ -30,7 +30,7 @@ function sizesFor(product: Product, color: string): string[] {
 }
 
 export function AddToCartModal({ product, onClose }: AddToCartModalProps) {
-  const colors = [...new Set(product.variants.map((variant) => variant.color))];
+  const colors = [...new Set(product.variants.map((variant) => variant.color))].sort(realColorsFirst);
 
   // A product with only one color (or, once a color is picked, only one size) has nothing to
   // actually choose — auto-pick it so the user isn't blocked on clicking a swatch/button that

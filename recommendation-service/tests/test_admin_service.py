@@ -393,8 +393,7 @@ def test_list_models_returns_the_committed_version_in_popularity_mode_AC2() -> N
         None,
         None,
     )
-    assert [item.version for item in result.items] == [_COMMITTED_VERSION]
-    item = result.items[0]
+    item = next(item for item in result.items if item.version == _COMMITTED_VERSION)
     assert item.isActive is False
     assert item.hasReport is True
     assert [metric.key for metric in item.headlineMetrics] == ["ndcgAt10", "hitRateAt10"]

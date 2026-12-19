@@ -33,6 +33,7 @@ import type {
   ModelVersionList,
   PreferenceModelDetail,
   PreferenceTestMetricKey,
+  PublicValidation,
 } from "@/types/admin-analytics";
 
 interface AiModelDetailPageProps {
@@ -402,6 +403,61 @@ function FaceShapeDetail({ detail }: { detail: FaceShapeModelDetail }) {
   );
 }
 
+function formatPValue(value: number | null): string {
+  if (value === null) return "—";
+  return value < 0.001 ? "< 0,001" : formatMetric(value);
+}
+
+function PublicValidationSection({ validation }: { validation: PublicValidation }) {
+  return (
+    <DetailSection
+      title="Kiểm chứng trên dữ liệu hành vi thật"
+      note={[validation.protocol, validation.note].filter(Boolean).join(" ")}
+    >
+      {validation.datasets.map((dataset) => (
+        <div key={dataset.key} className="admin-model-report">
+          <h3 className="admin-model-report__title">
+            {dataset.name}
+            {dataset.citation ? ` — ${dataset.citation}` : ""}
+          </h3>
+          <div className="admin-stats">
+            <StatTile label="Số người dùng" value={formatCountOrDash(dataset.users)} />
+            <StatTile label="Số sản phẩm" value={formatCountOrDash(dataset.items)} />
+            <StatTile label="Số event" value={formatCountOrDash(dataset.events)} />
+            <StatTile label="Số đặc trưng" value={formatCountOrDash(dataset.featureCount)} />
+            <StatTile label="p (XGBoost > độ phổ biến)" value={formatPValue(dataset.pValueVsPopularity)} />
+          </div>
+          <div className="admin-model-detail__scroll">
+            <div className="admin-table">
+              <div className="admin-table__row admin-table__row--preference-comparison admin-table__row--head">
+                <span>Mô hình</span>
+                <span>NDCG@10 (val)</span>
+                <span>NDCG@10 (test)</span>
+                <span>HitRate@10 (test)</span>
+              </div>
+              {dataset.rows.map((row) => (
+                <div
+                  key={row.key}
+                  className={`admin-table__row admin-table__row--preference-comparison admin-table__row--body${
+                    row.isBest ? " admin-table__row--best" : ""
+                  }`}
+                >
+                  <span className="admin-table__name">
+                    {row.key === "content" ? "Theo danh mục (content)" : PREFERENCE_MODEL_LABELS_VI[row.key] ?? row.key}
+                  </span>
+                  <span>{formatMetric(row.valNdcgAt10)}</span>
+                  <span>{formatMetricWithCi(row.ndcgAt10)}</span>
+                  <span>{formatMetricWithCi(row.hitRateAt10)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+    </DetailSection>
+  );
+}
+
 function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
   const { metrics, trainingData, ranking, report } = detail;
 
@@ -531,6 +587,8 @@ function PreferenceDetail({ detail }: { detail: PreferenceModelDetail }) {
           </div>
         )}
       </DetailSection>
+
+      {detail.publicValidation && <PublicValidationSection validation={detail.publicValidation} />}
 
       <DetailSection title="Hình báo cáo">
         {report ? (

@@ -67,6 +67,9 @@ from app.schemas.admin import (
     PreferenceReportDto,
     PreferenceTestMetricsDto,
     PreferenceTrainingDataDto,
+    PublicValidationDatasetDto,
+    PublicValidationDto,
+    PublicValidationRowDto,
     RankingSettingsDto,
     ReportFileDto,
     ReportImageDto,
@@ -119,6 +122,7 @@ _VERSION_PATTERN = re.compile(r"v[0-9]+-[a-z0-9]+(-[a-z0-9]+)*")
 _FILE_NAME_PATTERN = re.compile(r"[a-z0-9_]+\.png")
 REPORT_DIR = "report"
 REPORT_RESULTS_FILE = "preference_results.json"
+PUBLIC_VALIDATION_FILE = "public_validation.json"
 MAX_REPORT_FILE_BYTES = 1024 * 1024
 
 _INVALID_RANGE_MESSAGE = "Khoảng thời gian không hợp lệ"
@@ -258,6 +262,7 @@ class AdminService:
                 preferenceNorm=self._settings.PREFERENCE_NORM,
             ),
             report=_report(model_dir / REPORT_DIR),
+            publicValidation=_public_validation(model_dir / REPORT_DIR),
         )
 
     async def activate_model(self, version: str, user_id: UUID) -> ModelListDto:
@@ -550,6 +555,63 @@ def _report(report_dir: Path) -> PreferenceReportDto | None:
         )
     return PreferenceReportDto(
         comparison=comparison, images=[ReportImageDto(name=name) for name in images]
+    )
+
+
+def _int(value: Any) -> int | None:
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _public_validation(report_dir: Path) -> PublicValidationDto | None:
+    """The detail's `publicValidation` block (`report/public_validation.json`, written by
+    `ml/recommendation` `recsys.experiments.experiment_public_datasets`), or None when the
+    file is missing or unreadable. Malformed entries are skipped, never a 500."""
+    try:
+        loaded = json.loads((report_dir / PUBLIC_VALIDATION_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(loaded, dict):
+        return None
+    datasets = []
+    for entry in loaded.get("datasets") or []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("key"), str):
+            continue
+        rows = [
+            PublicValidationRowDto(
+                key=row["key"],
+                valNdcgAt10=_number(row.get("valNdcgAt10")),
+                ndcgAt10=_metric_ci(row, "ndcgAt10"),
+                hitRateAt10=_metric_ci(row, "hitRateAt10"),
+                isBest=row["key"] == entry.get("best"),
+            )
+            for row in entry.get("rows") or []
+            if isinstance(row, dict) and isinstance(row.get("key"), str)
+        ]
+        datasets.append(
+            PublicValidationDatasetDto(
+                key=entry["key"],
+                name=_text(entry.get("name")) or entry["key"],
+                citation=_text(entry.get("citation")),
+                users=_int(entry.get("users")),
+                items=_int(entry.get("items")),
+                events=_int(entry.get("events")),
+                testUsers=_int(entry.get("testUsers")),
+                featureCount=_int(entry.get("featureCount")),
+                pValueVsPopularity=_number(entry.get("pValueVsPopularity")),
+                rows=rows,
+            )
+        )
+    if not datasets:
+        return None
+    return PublicValidationDto(
+        generatedAt=_text(loaded.get("generatedAt")),
+        protocol=_text(loaded.get("protocol")),
+        note=_text(loaded.get("note")),
+        datasets=datasets,
     )
 
 

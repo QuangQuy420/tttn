@@ -1,0 +1,181 @@
+{
+  "algorithm": "XGBoost binary",
+  "best_params": {
+    "colsample_bytree": 0.8,
+    "learning_rate": 0.05,
+    "max_depth": 6,
+    "n_estimators": 300,
+    "subsample": 0.8,
+    "tree_method": "hist"
+  },
+  "calibration": {
+    "a": 0.9649604409403543,
+    "b": -0.23251362213954674,
+    "fitted_on": "val",
+    "method": "sigmoid",
+    "raw_score": "margin"
+  },
+  "created_at": "2026-12-18T14:22:09+00:00",
+  "feature_names": [
+    "u_shape_ROUND",
+    "u_shape_SQUARE",
+    "u_shape_OVAL",
+    "u_shape_CAT_EYE",
+    "u_shape_AVIATOR",
+    "u_shape_RECTANGLE",
+    "u_shape_WAYFARER",
+    "u_shape_RIMLESS",
+    "u_material_ACETATE",
+    "u_material_METAL",
+    "u_material_TITANIUM",
+    "u_material_TR90",
+    "u_material_PLASTIC",
+    "u_material_MIXED",
+    "u_price_mean",
+    "u_price_std",
+    "u_cnt_VIEW_7d",
+    "u_cnt_VIEW_30d",
+    "u_cnt_VIEW_all",
+    "u_cnt_TRY_ON_7d",
+    "u_cnt_TRY_ON_30d",
+    "u_cnt_TRY_ON_all",
+    "u_cnt_LIKE_7d",
+    "u_cnt_LIKE_30d",
+    "u_cnt_LIKE_all",
+    "u_cnt_ADD_TO_CART_7d",
+    "u_cnt_ADD_TO_CART_30d",
+    "u_cnt_ADD_TO_CART_all",
+    "u_cnt_PURCHASE_7d",
+    "u_cnt_PURCHASE_30d",
+    "u_cnt_PURCHASE_all",
+    "u_days_since_last",
+    "u_n_products",
+    "u_has_history",
+    "p_shape_ROUND",
+    "p_shape_SQUARE",
+    "p_shape_OVAL",
+    "p_shape_CAT_EYE",
+    "p_shape_AVIATOR",
+    "p_shape_RECTANGLE",
+    "p_shape_WAYFARER",
+    "p_shape_RIMLESS",
+    "p_material_ACETATE",
+    "p_material_METAL",
+    "p_material_TITANIUM",
+    "p_material_TR90",
+    "p_material_PLASTIC",
+    "p_material_MIXED",
+    "p_gender_MALE",
+    "p_gender_FEMALE",
+    "p_gender_UNISEX",
+    "p_price",
+    "p_price_band",
+    "p_log_pop",
+    "p_purchase_rate",
+    "p_age_days",
+    "x_cos_shape",
+    "x_cos_material",
+    "x_color_affinity",
+    "x_brand_affinity",
+    "x_price_z",
+    "x_price_abs_z",
+    "x_brand_events"
+  ],
+  "feature_schema_version": "rec-v1",
+  "label_definition": "label >= 2",
+  "library_versions": {
+    "joblib": "1.6.0",
+    "numpy": "2.4.6",
+    "python": "3.11.16",
+    "scipy": "1.17.1",
+    "sklearn": "1.9.1",
+    "xgboost": "3.2.0"
+  },
+  "metrics": {
+    "brier": {
+      "test": 0.016920905710307407,
+      "val": 0.01802864157359243
+    },
+    "test": {
+      "coverage@10": {
+        "ci_high": null,
+        "ci_low": null,
+        "mean": 0.8269230769230769
+      },
+      "hitrate@10": {
+        "ci_high": 0.20155844155844155,
+        "ci_low": 0.16725974025974025,
+        "mean": 0.18441558441558442
+      },
+      "hitrate@5": {
+        "ci_high": 0.13246753246753246,
+        "ci_low": 0.1038831168831169,
+        "mean": 0.1174025974025974
+      },
+      "mean_price@10": {
+        "ci_high": 755748.9727272727,
+        "ci_low": 707642.0272727272,
+        "mean": 731889.7662337662
+      },
+      "n_users": {
+        "ci_high": null,
+        "ci_low": null,
+        "mean": 1925.0
+      },
+      "ndcg@10": {
+        "ci_high": 0.1072151701146457,
+        "ci_low": 0.08714272185129014,
+        "mean": 0.0971164961455631
+      },
+      "ndcg@5": {
+        "ci_high": 0.08543440473342787,
+        "ci_low": 0.06599508672879999,
+        "mean": 0.07553456561632235
+      },
+      "precision@10": {
+        "ci_high": 0.020155844155844302,
+        "ci_low": 0.016725974025974123,
+        "mean": 0.018441558441558443
+      },
+      "precision@5": {
+        "ci_high": 0.02649350649350659,
+        "ci_low": 0.02077662337662339,
+        "mean": 0.023480519480519484
+      },
+      "recall@10": {
+        "ci_high": 0.20155844155844155,
+        "ci_low": 0.16725974025974025,
+        "mean": 0.18441558441558442
+      },
+      "recall@5": {
+        "ci_high": 0.13246753246753246,
+        "ci_low": 0.1038831168831169,
+        "mean": 0.1174025974025974
+      }
+    },
+    "val": {
+      "ndcg@10": 0.32786424712704354
+    }
+  },
+  "model_size_mb": 2.157,
+  "objective": "binary:logistic",
+  "price_band_edges": [
+    349000.0,
+    475000.0,
+    1177500.0
+  ],
+  "training_data_summary": {
+    "catalog_source": "api",
+    "events": 259357,
+    "items": 260,
+    "seeds": {
+      "dataset": 42,
+      "sim": 42,
+      "train": 42
+    },
+    "source": "simulated",
+    "users": 1929
+  },
+  "uses_face_shape_features": false,
+  "version": "v2-calib-20261218-xgb"
+}

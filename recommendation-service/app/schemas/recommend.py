@@ -90,11 +90,14 @@ class RecommendedProductDto(BaseModel):
     preferenceScore: float = 0.0
     faceFitScore: float = 0.0
     finalScore: float = 0.0
+    # Closeness to the nearest wishlist item (raw, before ranking); 0 when the term is off.
+    likeSimilarity: float = 0.0
     reasons: list[str] = Field(default_factory=list)
 
 
 class CatalogVariantDto(BaseModel):
     color: str | None = None
+    colorHex: str | None = None
 
 
 class CatalogProductDto(BaseModel):
@@ -119,7 +122,9 @@ class CatalogProductDto(BaseModel):
 
 class ForYouResponse(BaseModel):
     """`data` of `GET /recommendations/for-you`. `alpha`/`beta` are the effective weights
-    (β=0 without a face analysis, α=0 when no preference model is loaded)."""
+    (β=0 without a face analysis, α=0 when no preference model is loaded); `likeWeight` is the
+    share taken by closeness to the wishlist (0 = off or empty wishlist), already removed from
+    `alpha`/`beta`."""
 
     items: list[RecommendedProductDto]
     faceShape: FaceShape | None = None
@@ -127,3 +132,4 @@ class ForYouResponse(BaseModel):
     modelVersion: str | None = None
     alpha: float
     beta: float
+    likeWeight: float = 0.0

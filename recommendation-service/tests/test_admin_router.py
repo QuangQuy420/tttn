@@ -266,9 +266,8 @@ def test_activate_in_popularity_mode_switches_to_the_model_and_persists_AC12_AC2
         _COMMITTED_VERSION,
         _ADMIN,
     )
-    assert [(item["version"], item["isActive"]) for item in data["items"]] == [
-        (_COMMITTED_VERSION, True)
-    ]
+    # Other committed versions may sit next to it; exactly one is active.
+    assert [item["version"] for item in data["items"] if item["isActive"]] == [_COMMITTED_VERSION]
     assert settings_scope.upserts == [("active_model_version", _COMMITTED_VERSION, UUID(_ADMIN))]
     assert get_preference_model()[1]["version"] == _COMMITTED_VERSION
 

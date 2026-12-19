@@ -1,4 +1,4 @@
-import { computeGlassesPose, widthFactorFor, yawFromMatrix } from "./pose";
+import { anchorYOf, computeGlassesPose, TEMPLE_WIDTH_RATIO, widthFactorFor, yawFromMatrix } from "./pose";
 import { EYE_OUTER_L, EYE_OUTER_R, NOSE_BRIDGE } from "./landmarks";
 import type { Point } from "./landmarks";
 
@@ -71,5 +71,42 @@ describe("widthFactorFor (AC3)", () => {
     expect(widthFactorFor(135)).toBeCloseTo(1.5, 10);
     expect(widthFactorFor(50)).toBe(1.3);
     expect(widthFactorFor(200)).toBe(1.8);
+  });
+});
+
+describe("with frame anchors", () => {
+  const anchors = { left: [0.25, 0.5], right: [0.75, 0.48], bridgeY: 0.3, outer: [0.05, 0.95] };
+
+  function eyesAt(roll: number) {
+    const points = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
+    const put = (index: number, dx: number) => {
+      points[index] = {
+        x: (500 + dx * Math.cos(roll)) / 1000,
+        y: (400 + dx * Math.sin(roll)) / 1000,
+      };
+    };
+    put(33, -100);
+    put(133, -40);
+    put(362, 40);
+    put(263, 100);
+    put(127, -160);
+    put(356, 160);
+    return points;
+  }
+
+  it("puts the lens line on the eyes and spans the temples", () => {
+    const pose = computeGlassesPose(eyesAt(0.2), 1000, 1000, { yaw: 0, anchors });
+    expect(pose.cx).toBeCloseTo(500, 6);
+    expect(pose.cy).toBeCloseTo(400, 6);
+    expect(pose.roll).toBeCloseTo(0.2, 6);
+    expect(pose.width * 0.9).toBeCloseTo(320 * TEMPLE_WIDTH_RATIO, 4);
+    expect(anchorYOf(anchors)).toBeCloseTo(0.49, 6);
+  });
+
+  it("changes the size only a little for a wide or narrow product", () => {
+    const width = (widthFactor: number) =>
+      computeGlassesPose(eyesAt(0), 1000, 1000, { yaw: 0, anchors, widthFactor }).width;
+    expect(width(1.8) / width(1.55)).toBeCloseTo(1.06, 6);
+    expect(width(1.3) / width(1.55)).toBeCloseTo(0.94, 6);
   });
 });

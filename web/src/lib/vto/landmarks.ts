@@ -4,6 +4,10 @@
 // and useStaticFaceOverlay.ts (static photo) so the tuned constants stay single-sourced.
 export const EYE_OUTER_L = 33;
 export const EYE_OUTER_R = 263;
+export const EYE_INNER_L = 133;
+export const EYE_INNER_R = 362;
+export const TEMPLE_L = 127;
+export const TEMPLE_R = 356;
 export const NOSE_BRIDGE = 168;
 export const CHEEK_L = 234;
 export const CHEEK_R = 454;

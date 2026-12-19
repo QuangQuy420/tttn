@@ -53,7 +53,9 @@ def seed_product_id(sku: str) -> str:
 
 
 def _sorted_colors(colors: list[str | None]) -> list[str]:
-    return sorted({color for color in colors if color})
+    from app.ml.colors import model_colors
+
+    return model_colors(colors)
 
 
 def _from_api_item(item: dict[str, Any]) -> dict[str, Any]:

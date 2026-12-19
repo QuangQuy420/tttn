@@ -1,0 +1,119 @@
+{
+  "generatedAt": "2026-12-18",
+  "protocol": "Mỗi người 1 sản phẩm giữ lại + 100 mẫu âm (50 đều + 50 theo độ phổ biến); CI 95% bootstrap theo người. Sampled metric: chỉ so mô hình với baseline, không so số với bảng mô phỏng.",
+  "note": "Thí nghiệm phụ (ml/recommendation/src/recsys/experiments/experiment_public_datasets.py): cùng nhãn 0–4, leave-last-out, 20 mẫu âm và lưới XGBoost rank:ndcg như phiên bản này, nhưng đặc trưng theo danh mục/thương hiệu vì dữ liệu không có thuộc tính kính. Model đang chạy không đổi.",
+  "datasets": [
+    {
+      "key": "taobao",
+      "name": "Taobao UserBehavior",
+      "citation": "Zhu và cs., KDD 2018 (Alibaba)",
+      "users": 9890,
+      "items": 396136,
+      "events": 990088,
+      "testUsers": 9890,
+      "featureCount": 21,
+      "pValueVsPopularity": 0.0,
+      "best": "xgbrank",
+      "rows": [
+        {
+          "key": "popularity",
+          "valNdcgAt10": 0.195,
+          "ndcgAt10": {
+            "mean": 0.0577,
+            "ci_low": 0.0543,
+            "ci_high": 0.0611
+          },
+          "hitRateAt10": {
+            "mean": 0.118,
+            "ci_low": 0.1115,
+            "ci_high": 0.1245
+          }
+        },
+        {
+          "key": "content",
+          "valNdcgAt10": 0.5823,
+          "ndcgAt10": {
+            "mean": 0.3463,
+            "ci_low": 0.3394,
+            "ci_high": 0.3541
+          },
+          "hitRateAt10": {
+            "mean": 0.5383,
+            "ci_low": 0.5288,
+            "ci_high": 0.5482
+          }
+        },
+        {
+          "key": "xgbrank",
+          "valNdcgAt10": 0.7171,
+          "ndcgAt10": {
+            "mean": 0.5092,
+            "ci_low": 0.5012,
+            "ci_high": 0.5177
+          },
+          "hitRateAt10": {
+            "mean": 0.6877,
+            "ci_low": 0.6791,
+            "ci_high": 0.6973
+          }
+        }
+      ]
+    },
+    {
+      "key": "tmall",
+      "name": "Tmall Repeat Buyers",
+      "citation": "Cuộc thi IJCAI-15 (Alibaba)",
+      "users": 8468,
+      "items": 244395,
+      "events": 1110762,
+      "testUsers": 8468,
+      "featureCount": 24,
+      "pValueVsPopularity": 0.0,
+      "best": "xgbrank",
+      "rows": [
+        {
+          "key": "popularity",
+          "valNdcgAt10": 0.3408,
+          "ndcgAt10": {
+            "mean": 0.1094,
+            "ci_low": 0.1049,
+            "ci_high": 0.1142
+          },
+          "hitRateAt10": {
+            "mean": 0.2356,
+            "ci_low": 0.2265,
+            "ci_high": 0.2443
+          }
+        },
+        {
+          "key": "content",
+          "valNdcgAt10": 0.3095,
+          "ndcgAt10": {
+            "mean": 0.142,
+            "ci_low": 0.1363,
+            "ci_high": 0.1476
+          },
+          "hitRateAt10": {
+            "mean": 0.2611,
+            "ci_low": 0.252,
+            "ci_high": 0.2707
+          }
+        },
+        {
+          "key": "xgbrank",
+          "valNdcgAt10": 0.5637,
+          "ndcgAt10": {
+            "mean": 0.3164,
+            "ci_low": 0.3084,
+            "ci_high": 0.3242
+          },
+          "hitRateAt10": {
+            "mean": 0.47,
+            "ci_low": 0.4594,
+            "ci_high": 0.48
+          }
+        }
+      ]
+    }
+  ]
+}

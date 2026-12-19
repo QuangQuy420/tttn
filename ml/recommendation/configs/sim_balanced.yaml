@@ -1,0 +1,80 @@
+# v3 "cân bằng": sim_calibrated.yaml, nhưng noise_scale, t_browse, k, browse_share, home_pop_share, pop_bias_max lấy lại từ sim.yaml;
+# sau đó `calibrate_sim --polish` khớp lại `a` của phễu và activity_scale theo Taobao. Quy trình: reports/calibrated/COMPARISON.md, mục 7.
+seed: 42
+users: 2000
+days: 90
+start_date: '2026-06-01T00:00:00+00:00'
+catalog:
+  url: http://localhost:8088/api/products
+persona:
+  gender_probs:
+    MALE: 0.5
+    FEMALE: 0.5
+  face_shape_probs:
+    OVAL: 0.3
+    ROUND: 0.2
+    SQUARE: 0.15
+    HEART: 0.15
+    OBLONG: 0.12
+    DIAMOND: 0.08
+  price_sigma_scale: 1.0
+  price_tol:
+  - 0.25
+  - 0.6
+  alpha_shape: 0.5
+  alpha_material: 0.5
+  alpha_color: 0.5
+  alpha_brand: 0.5
+  gamma_beta:
+  - 1.2
+  - 1.2
+  pop_bias_max: 0.5
+  activity_shape: 1.461
+  activity_scale: 0.11263
+utility:
+  w_shape: 4.0
+  w_material: 1.5
+  w_color: 1.5
+  w_brand: 2.0
+  w_face: 2.5
+  w_price: 2.0
+  gender_match: 0.5
+  gender_mismatch_penalty: 2.0
+  noise_scale: 0.5
+session:
+  k: 12
+  browse_share: 0.6
+  home_pop_share: 0.5
+  t_browse: 1.0
+  view_rate: 4.798
+  view_gap_s:
+  - 5
+  - 250
+  step_gap_s:
+  - 5
+  - 120
+  purchase_gap_s:
+  - 60
+  - 1800
+funnel:
+  try_on:
+    a: -4.049
+    b: 0.7
+  like:
+    a: -4.756
+    b: 0.6
+  add_to_cart:
+    a: -1.429
+    b: 0.6
+  purchase:
+    a: -4.572
+    b: 0.6
+  unlike_share: 0.05
+  unlike_delay_days:
+  - 0.1
+  - 7.0
+  max_purchases_per_user: 12
+drift:
+  at_fraction: 0.5
+  user_share: 0.2
+  mix: 0.3

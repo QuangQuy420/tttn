@@ -50,6 +50,12 @@ def normalize_preference(values: np.ndarray, mode: str) -> np.ndarray:
     return np.asarray(values, dtype=np.float64).reshape(-1)
 
 
+def like_weights(alpha: float, beta: float, like: float) -> tuple[float, float, float]:
+    """(α, β, γ) after giving the share `like` of α + β to closeness to the wishlist. The α : β
+    ratio and the total stay the same; `like=0` changes nothing."""
+    return alpha * (1 - like), beta * (1 - like), (alpha + beta) * like
+
+
 def final_score(preference: _Score, face_fit: _Score, alpha: float, beta: float) -> _Score:
     """`alpha * preference + beta * face_fit` (floats or arrays)."""
     return alpha * preference + beta * face_fit

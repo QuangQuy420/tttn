@@ -255,6 +255,7 @@ def test_for_you_excludes_purchases_reports_weights_and_logs_one_impression_AC4_
                     "preference": item.preferenceScore,
                     "faceFit": item.faceFitScore,
                     "final": item.finalScore,
+                    "likeSimilarity": 0.0,
                 }
                 for item in data.items
             },
@@ -414,3 +415,18 @@ def test_for_you_reports_the_activated_version_while_a_captured_request_keeps_th
     assert after.data.modelVersion == _COMMITTED_VERSION
     assert before.data.modelVersion == "v-test"
     assert [row["model_version"] for row in impressions.rows] == [_COMMITTED_VERSION, "v-test"]
+
+
+def test_for_you_puts_the_product_closest_to_the_latest_like_first_until_switched_off() -> None:
+    likes = [(USER, UUID(P_ROUND), BehaviorEventType.LIKE, datetime.now(UTC) - timedelta(days=1))]
+    twin = "00000000-0000-0000-0000-00000000000e"
+
+    def first(slots: int) -> str:
+        settings = _SETTINGS.model_copy(update={"RANK_LIKE": 0.0, "RANK_LIKE_SLOTS": slots})
+        # The zero model ties every product, so the last one of the catalog comes last.
+        service = _service(FakeInteractionRepository(likes), model=(_ZeroBooster(), _CARD), settings=settings)
+        service._product_client = FakeProductClient([*_CATALOG, _product(twin, "ROUND")])
+        return asyncio.run(service.for_you(USER, 5, None)).data.items[0].id
+
+    assert first(3) == twin
+    assert first(0) != twin

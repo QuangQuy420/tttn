@@ -22,3 +22,13 @@ export function getColorSwatch(colorName: string): ColorSwatch {
   const hex = COLOR_NAME_TO_HEX[colorName.trim().toLowerCase()];
   return hex ? { hex, isKnown: true } : { hex: FALLBACK_SWATCH_HEX, isKnown: false };
 }
+
+// Colours that illustrate the try-on only and were never a real variant of the product.
+export function isReferenceColor(colorName: string): boolean {
+  return colorName.endsWith("(tham khảo)");
+}
+
+// For sort(): real colours first, otherwise the given order (the API does not order variants).
+export function realColorsFirst(a: string, b: string): number {
+  return Number(isReferenceColor(a)) - Number(isReferenceColor(b));
+}

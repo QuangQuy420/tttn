@@ -13,7 +13,8 @@ import { useStaticFaceOverlay } from "@/hooks/useStaticFaceOverlay";
 import { getAccessToken } from "@/lib/auth/session";
 import { formatFaceShapeVi } from "@/lib/labels";
 import { track } from "@/lib/tracking/tracker";
-import { pickTryOnImage } from "@/lib/productImages";
+import { useFrameImage } from "@/hooks/useFrameImage";
+import { resolveTryOnOverlay } from "@/lib/vto/tryOnOverlay";
 import { FaceCameraCapture } from "./FaceCameraCapture";
 import { RecommendationPreview } from "./RecommendationPreview";
 import type { FaceAnalysisResult, FaceMeasurements, FaceShapeProbabilities } from "@/types/face";
@@ -168,10 +169,12 @@ export function FaceAnalysisPage() {
   }
 
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
-  const overlayThumbnail = selectedFrame ? pickTryOnImage(selectedFrame) : null;
+  const overlay = selectedFrame ? resolveTryOnOverlay(selectedFrame) : null;
+  const frameImage = useFrameImage(overlay);
   const { status: overlayStatus, errorMessage: overlayErrorMessage } = useStaticFaceOverlay({
     photoUrl: selectedFrame ? (activeResult?.imageUrl ?? null) : null,
-    overlayImageUrl: overlayThumbnail?.imageUrl ?? null,
+    overlayImageUrl: frameImage,
+    anchors: overlay?.anchors,
     canvasRef: overlayCanvasRef,
   });
 
@@ -407,6 +410,9 @@ export function FaceAnalysisPage() {
                 ? overlayErrorMessage
                 : TRY_ON_STATUS_HINTS[overlayStatus]}
             </p>
+          )}
+          {overlayStatus === "ready" && overlay?.note && (
+            <p className="face-analysis__tryon-hint">{overlay.note}</p>
           )}
           <button
             type="button"
