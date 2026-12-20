@@ -39,6 +39,7 @@ import { AdminAnalyticsModule } from './routes/admin-analytics.module';
                   auth: app.rateLimitAuth,
                   faceAnalyze: app.rateLimitFaceAnalyze,
                   events: app.rateLimitEvents,
+                  chat: app.rateLimitChat,
                 };
                 return {
                   throttlers: [

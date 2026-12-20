@@ -49,7 +49,7 @@ correctness — ADR 0005).
 - **Routing** — `/api/*` to the owning service: products / categories / brands / wishlist /
   reviews → product-service; auth / users / roles / permissions → user-service; cart / orders /
   admin orders + saga logs → order-service; face analysis → face-processing-service;
-  recommendations → recommendation-service; admin AI models + behavior analytics
+  recommendations and the AI chat (`POST /api/chat`) → recommendation-service; admin AI models + behavior analytics
   (`/api/admin/ai/*`, `/api/admin/analytics/*`, permission `order:manage`) →
   face-processing-service / recommendation-service `/admin/*` with `X-Internal-Key`.
   `POST /api/events` publishes behavior events to
@@ -64,7 +64,8 @@ correctness — ADR 0005).
   (slug / saga-log date: a fixed pattern) and are URL-encoded before they are forwarded.
 - **Rate limit** — `@nestjs/throttler`, one in-memory throttler, 60 s window, per user (valid
   JWT) or per IP, per route: 5 for register / login / forgot-password / reset-password, 10 for
-  face analysis, 60 for `POST /api/events`, 100 for everything else; `/health` is never limited.
+  face analysis, 60 for `POST /api/events`, 10 for `POST /api/chat`, 100 for everything else;
+  `/health` is never limited.
   Over the limit → 429 `TOO_MANY_REQUESTS` with a Vietnamese message. Details: ADR 0005.
 - **Request id** — every request gets an `X-Request-Id` (kept from the client when valid),
   returned on every routed response (CORS preflights and body-parse errors excepted), forwarded on every downstream HTTP call and printed in the access

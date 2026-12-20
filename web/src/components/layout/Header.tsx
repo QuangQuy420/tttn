@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCart } from "@/hooks/useCart";
+import { Logo } from "@/components/common/Logo";
 import { ApiError, getMyProfile } from "@/lib/api";
 import { defaultAdminPath } from "@/lib/auth/admin-access";
 import {
     getAccessToken,
     removeAccessToken,
 } from "@/lib/auth/session";
+import { siteInfo } from "@/lib/site-info";
 
 // "/" only matches the exact catalog root; every other tab also covers its sub-routes
 // (e.g. "/admin/orders" should still highlight "Quản trị").
@@ -105,9 +107,34 @@ export function Header() {
     }
 
     return (
+        // The wrapper (not .site-header) is sticky, so the top info bar and the 3-column header
+        // grid stay together without adding a 4th grid child (AC11).
+        <div className="site-header-wrap">
+        <div className="site-topbar">
+            <div className="site-topbar__inner">
+                <p className="site-topbar__slogan">{siteInfo.slogan}</p>
+                <ul className="site-topbar__info">
+                    <li>
+                        Hotline:{" "}
+                        <a href={siteInfo.hotlineHref} className="site-topbar__link">
+                            {siteInfo.hotline}
+                        </a>
+                    </li>
+                    <li className="site-topbar__item--secondary">
+                        Email:{" "}
+                        <a href={`mailto:${siteInfo.email}`} className="site-topbar__link">
+                            {siteInfo.email}
+                        </a>
+                    </li>
+                    <li className="site-topbar__item--secondary">
+                        Giờ làm việc: {siteInfo.workingHours}
+                    </li>
+                </ul>
+            </div>
+        </div>
         <header className="site-header">
             <Link href="/" className="site-logo">
-                SMART EYEWEAR
+                <Logo />
             </Link>
 
             <nav className="site-nav" aria-label="Điều hướng chính">
@@ -141,6 +168,22 @@ export function Header() {
                     aria-current={isNavLinkActive(pathname, "/wishlist") ? "page" : undefined}
                 >
                     Yêu thích
+                </Link>
+
+                <Link
+                    href="/about"
+                    className={`site-nav__link${isNavLinkActive(pathname, "/about") ? " site-nav__link--active" : ""}`}
+                    aria-current={isNavLinkActive(pathname, "/about") ? "page" : undefined}
+                >
+                    Giới thiệu
+                </Link>
+
+                <Link
+                    href="/contact"
+                    className={`site-nav__link${isNavLinkActive(pathname, "/contact") ? " site-nav__link--active" : ""}`}
+                    aria-current={isNavLinkActive(pathname, "/contact") ? "page" : undefined}
+                >
+                    Liên hệ &amp; FAQ
                 </Link>
 
                 {authenticated && adminHref && (
@@ -294,5 +337,6 @@ export function Header() {
                 </Link>
             </div>
         </header>
+        </div>
     );
 }

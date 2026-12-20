@@ -13,6 +13,6 @@ describe("Footer", () => {
   it("still shows a copyright line", () => {
     render(<Footer />);
 
-    expect(screen.getByText(/smart eyewear/i)).toBeInTheDocument();
+    expect(screen.getByText(/©.*smart eyewear/i)).toBeInTheDocument();
   });
 });

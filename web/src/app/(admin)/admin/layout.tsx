@@ -5,8 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense } from "react";
 import { AdminGuard, useAdminProfile } from "@/components/admin/AdminGuard";
 import { LoadingState } from "@/components/common/LoadingState";
+import { Logo } from "@/components/common/Logo";
 import { visibleAdminPages } from "@/lib/auth/admin-access";
 import { removeAccessToken } from "@/lib/auth/session";
+import { siteInfo } from "@/lib/site-info";
 
 export default function AdminLayout({
                                       children,
@@ -37,12 +39,14 @@ function AdminLayoutContent({
   const profile = useAdminProfile();
   // Only the pages the user's permissions open (AC7) — same table AdminGuard checks.
   const navItems = visibleAdminPages(profile?.permissions ?? []);
+  // Same fallback convention as Header.tsx: fullName if set, else username.
+  const displayName = profile ? profile.fullName || profile.username : null;
 
   return (
         <div className="admin-shell">
           <aside className="admin-sidebar">
             <div className="admin-sidebar__brand">
-              SMART EYEWEAR
+              <Logo variant="dark" />
               <div className="admin-sidebar__subtitle">
                 QUẢN TRỊ
               </div>
@@ -92,11 +96,40 @@ function AdminLayoutContent({
           </aside>
 
           <div className="admin-main">
+            {/* Shared top bar (AC17) — pages keep their own .admin-header title row below it. */}
+            <div className="admin-topbar">
+              <Link href="/" className="admin-topbar__store-link">
+                Xem cửa hàng
+              </Link>
+              {profile && (
+                <div className="admin-topbar__user">
+                  <span className="admin-topbar__avatar" aria-hidden="true">
+                    {(displayName || "A").charAt(0).toUpperCase()}
+                  </span>
+                  <span className="admin-topbar__identity">
+                    <span className="admin-topbar__name">{displayName}</span>
+                    <span className="admin-topbar__email">{profile.email}</span>
+                  </span>
+                </div>
+              )}
+            </div>
+
             {/* Admin list pages read `?page=` via useSearchParams() (usePageParam), which Next.js
                 requires to sit inside a Suspense boundary. */}
             <Suspense fallback={<LoadingState label="Đang tải..." />}>
               {children}
             </Suspense>
+
+            {/* Shared admin footer (AC18); margin-top: auto keeps it at the bottom on short pages. */}
+            <footer className="admin-footer">
+              <span>
+                &copy; {new Date().getFullYear()} {siteInfo.name} — Trang quản trị
+              </span>
+              <span>
+                Hỗ trợ kỹ thuật:{" "}
+                <a href={`mailto:${siteInfo.supportEmail}`}>{siteInfo.supportEmail}</a>
+              </span>
+            </footer>
           </div>
         </div>
   );

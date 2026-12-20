@@ -10,8 +10,12 @@ import { AxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { AppConfig } from '../config/configuration';
 
+/** Timeout of the chat call (an LLM reply is slower than the shared timeout). */
+const CHAT_TIMEOUT_MS = 30000;
+
 /**
- * Forwards `/api/recommendations` requests to `recommendation-service`.
+ * Forwards `/api/recommendations` and `/api/chat` requests to
+ * `recommendation-service`.
  * Holds no business logic of its own — it's a thin, typed HTTP client (per
  * README: gateway owns no data, only proxies).
  *
@@ -43,6 +47,22 @@ export class RecommendationProxyService {
           body,
           userId ? { headers: { 'X-User-Id': userId } } : undefined,
         ),
+      );
+      return response.data;
+    } catch (error) {
+      throw this.toGatewayError(error as AxiosError, path);
+    }
+  }
+
+  /** Forwards the chat body as-is; no user id is sent (the chat is anonymous). */
+  async chat(body: Record<string, unknown>): Promise<unknown> {
+    const path = '/chat';
+
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(`${this.baseUrl}${path}`, body, {
+          timeout: CHAT_TIMEOUT_MS,
+        }),
       );
       return response.data;
     } catch (error) {

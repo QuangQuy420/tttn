@@ -117,6 +117,50 @@ gateway forwards the query string and sets `X-User-Id` from the token.
 
 **504** `GATEWAY_TIMEOUT` — product-service timed out.
 
+## `POST /chat`
+
+AI eyewear consultant (Gemini API). Gateway: `POST /api/chat` — public, **optional** JWT
+(`OptionalJwtGuard`), rate tier `chat` (`RATE_LIMIT_CHAT`, default 10 per 60 s; guests behind
+Docker share one bucket), 30 s gateway timeout. No user data is used; nothing is stored (the web
+sends the recent history on every call). Added in
+`.planning/2026-12-20-teacher-feedback-chat-logo-header-footer.md`.
+
+```jsonc
+// request
+{ "messages": [                       // 1..20 items, oldest first
+    { "role": "user",                 // "user" | "assistant"
+      "content": "Mình mặt tròn, muốn gọng dưới 1 triệu" }   // 1..1000 chars
+  ] }                                 // the LAST item must have role "user"
+
+// 200
+{ "success": true, "message": "Thành công",
+  "data": {
+    "reply": "…",                     // Vietnamese, plain text
+    "products": [                     // 0..CHAT_MAX_PRODUCTS (4) catalog products, the model's order
+      { "id": "uuid", "sku": "…", "name": "…", "slug": "…",
+        "frameShape": "ROUND|SQUARE|OVAL|CAT_EYE|AVIATOR|RECTANGLE|WAYFARER|RIMLESS",
+        "basePrice": 1200000,
+        "brand": { "id": "uuid", "name": "…", "logoUrl": "…|null" },
+        "images": [ { "id": "uuid", "variantId": "uuid|null", "imageUrl": "…",
+                      "isThumbnail": true, "sortOrder": 0, "kind": "GALLERY" } ] }
+    ] } }
+```
+
+`ChatProductDto` = the card fields of `RecommendedProductDto` (no scores, `reasons`,
+`faceShapes`). The prompt lists the first `CHAT_CATALOG_MAX_PRODUCTS` (200) products of the
+cached catalog; the model must answer JSON `{"reply", "productIds"}`, and ids not in that list
+are dropped (duplicates too) before the response is built.
+
+Errors (standard error envelope, Vietnamese `message`):
+
+| Status | `error.code` | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | bad body (no / > 20 messages, empty or > 1000-char content, unknown role, last message not from the user) |
+| 503 | `SERVICE_UNAVAILABLE` | `GEMINI_API_KEY` or `GEMINI_MODEL` empty (chat disabled), Gemini unreachable, Gemini 429 (quota), product-service unavailable |
+| 502 | `EXTERNAL_SERVICE_ERROR` | Gemini returned another error status, no text (e.g. blocked), or text that is not a JSON object with a `reply` string |
+| 504 | `GATEWAY_TIMEOUT` | Gemini timed out (`GEMINI_TIMEOUT_SECONDS`, 20 s) or product-service timed out on a cold catalog cache |
+| 429 | (gateway) | gateway throttle, tier `chat` |
+
 ## Admin endpoints (`/admin/*`)
 
 Admin views (`.planning/2026-09-29-15-admin-ai-analytics.md`, plan 15) and the model versions of
@@ -296,8 +340,11 @@ One entry per day of the range, ascending; every day has all 5 keys (0 when no e
 | product-service | `GET /products?page=n&limit=100` (all pages; cached in Redis, see below) | candidate catalog; admin top-products names |
 | face-processing-service | `GET /internal/users/{userId}/latest-analysis`, `GET /internal/analyses/{analysisId}?userId=` (`X-Internal-Key`) — see `face-processing-service.md` | face-shape probabilities |
 | `recommendation_db` | `interactions` (read), `recommendation_impressions` (write), `model_settings` (read / write) | behavior history, popularity, impression log, admin-chosen preference model |
+| Gemini API (external, Google) | `POST {GEMINI_BASE_URL}/models/{GEMINI_MODEL}:generateContent` (`x-goog-api-key` header, JSON output) | `POST /chat` reply + product ids |
 
-Every outgoing call carries the incoming `X-Request-Id` (see `README.md`).
+Every outgoing call to the internal services carries the incoming `X-Request-Id` (see
+`README.md`). The Gemini call is external: it carries **no** `X-Request-Id` and no user id /
+profile data — only the system instruction (with the catalog table) and the chat text.
 
 ## Inputs (RabbitMQ)
 

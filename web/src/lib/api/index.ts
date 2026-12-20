@@ -21,6 +21,7 @@ export { createBrand, deleteBrand, getBrands, updateBrand } from "./brands";
 export { analyzeFace, deleteFaceAnalysisHistory, getFaceAnalysisHistory } from "./face";
 export { getForYouRecommendations, getRecommendations } from "./recommendations";
 export { postEvents } from "./events";
+export { sendChat } from "./chat";
 
 export {
   createProduct,

@@ -80,6 +80,18 @@ class Settings(BaseSettings):
     MAX_PER_FRAME_SHAPE: int = 3
     MAX_PER_BRAND: int = 3
 
+    # `POST /chat` — Gemini API (see app/repositories/gemini_client.py). Key or model empty
+    # → chat disabled (503); the defaults keep CI (no `.env`) importable.
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = ""
+    GEMINI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
+    # Kept below the gateway's 30 s chat timeout so a slow model answers 504 from here.
+    GEMINI_TIMEOUT_SECONDS: float = 20.0
+    # At most this many catalog products go into the prompt's catalog table.
+    CHAT_CATALOG_MAX_PRODUCTS: int = 200
+    # At most this many products are returned with one chat reply.
+    CHAT_MAX_PRODUCTS: int = 4
+
 
 @lru_cache
 def get_settings() -> Settings:

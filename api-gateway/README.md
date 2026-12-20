@@ -25,6 +25,7 @@ permissions, applies rate-limiting and gives every request an `X-Request-Id`.
 | `/api/face-analysis/*` | `face-processing-service` | **Implemented** — JWT; `POST /api/face-analysis/analyze` (multipart, max 10 MB, own rate limit), history list / delete |
 | `/api/events` | RabbitMQ `behavior-events` | **Implemented** — `POST`, optional JWT; VIEW / TRY_ON from the browser, published only for a logged-in user (own rate limit) |
 | `/api/recommendations/*` | `recommendation-service` | **Implemented** — `POST /api/recommendations` is public (forwards `X-User-Id` only with a valid JWT); `GET /api/recommendations/for-you` requires JWT and forwards `X-User-Id` |
+| `/api/chat` | `recommendation-service` (`/chat`) | **Implemented** — `POST`, public (optional JWT, used only as the rate-limit key; no `X-User-Id` is forwarded); body forwarded as-is; own 30 s timeout (an AI reply is slow); own rate limit |
 | `/api/admin/ai/*`, `/api/admin/analytics/*` | `face-processing-service`, `recommendation-service` (`/admin/*`) | **Implemented** — GET only, except the two `PUT /api/admin/ai/*-models/active` (switch the active model version, forwards `X-User-Id`); JWT + `order:manage`; sends `X-Internal-Key`. See [Admin AI & analytics](#admin-ai--analytics) |
 
 > **Edge checks on every route:** id path params must be UUIDs (else **400**, Vietnamese
@@ -83,6 +84,7 @@ user** when the request has a valid JWT, otherwise **per IP**, and per route, in
 | `POST /api/auth/register`, `/login`, `/forgot-password`, `/reset-password` | 5 | `RATE_LIMIT_AUTH` |
 | `POST /api/face-analysis/analyze` | 10 | `RATE_LIMIT_FACE_ANALYZE` |
 | `POST /api/events` | 60 | `RATE_LIMIT_EVENTS` |
+| `POST /api/chat` | 10 | `RATE_LIMIT_CHAT` |
 | every other route | 100 | `RATE_LIMIT_DEFAULT` |
 | `GET /health` | not limited | — |
 
@@ -91,7 +93,9 @@ Over the limit → **429**:
 { "success": false, "message": "Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút",
   "error": { "code": "TOO_MANY_REQUESTS", "details": null } }
 ```
-Inside Docker all guests (no JWT) share one IP bucket per route — accepted for local use.
+Inside Docker all guests (no JWT) share one IP bucket per route — accepted for local use. For
+`POST /api/chat` this means all guests together get 10 messages per minute (change it with
+`RATE_LIMIT_CHAT`).
 
 ## Permissions cache (Redis)
 - `PermissionsGuard` reads `perm:{userId}` (user id lower-cased) from Redis; on a miss it calls `user-service`
@@ -147,5 +151,6 @@ See [`.env.example`](.env.example). Downstream service URLs are injected via env
 New in plan 14 (all have defaults): `REDIS_URL` (default `redis://localhost:6379`; in Docker
 set `redis://redis:6379` like `.env.example` — otherwise the cache is just bypassed),
 `PERMISSIONS_CACHE_TTL_SECONDS` (60), `RATE_LIMIT_TTL_MS` (60000), `RATE_LIMIT_DEFAULT` (100),
-`RATE_LIMIT_AUTH` (5), `RATE_LIMIT_FACE_ANALYZE` (10), `RATE_LIMIT_EVENTS` (60). An invalid or
-non-positive number for one of these falls back to its default.
+`RATE_LIMIT_AUTH` (5), `RATE_LIMIT_FACE_ANALYZE` (10), `RATE_LIMIT_EVENTS` (60), and
+`RATE_LIMIT_CHAT` (10, AI chat). An invalid or non-positive number for one of these falls back to
+its default. The chat proxy uses its own fixed 30 s timeout instead of `DOWNSTREAM_TIMEOUT_MS`.
