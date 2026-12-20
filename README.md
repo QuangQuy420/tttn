@@ -53,9 +53,10 @@ register / login
 - **Redis** — three separate uses: `order-service` carts (data), the gateway's permissions
   cache and `recommendation-service`'s product catalog cache. The two caches are never the
   source of truth: if Redis is down, both services keep working, just slower.
-- **Object storage** — S3 API, locally via **MinIO**. Two buckets, each created by its owning
-  service on startup: `product-images` (public-read, `product-service`) and `face-images`
-  (private, `face-processing-service`, read through presigned URLs valid for 1 hour).
+- **Object storage** — S3 API, locally via **MinIO**. `product-images` (public-read, created by
+  `product-service` on startup) holds the product photos. User face photos are never stored:
+  `face-processing-service` only keeps the result (it still creates an empty, unused
+  `face-images` bucket on startup).
 - Architecture details and ADRs: `infra/docs/architecture.md`, `infra/docs/adr/`. Contracts:
   `infra/contracts/`.
 
@@ -65,7 +66,7 @@ register / login
             │ (Redis:     │  ├─▶ product-service         (Postgres: product_db, MinIO: product-images)
             │  perm cache)│  ├─▶ order-service           (Postgres: order_db + Redis carts)
             └──────┬──────┘  ├─▶ face-processing-service (FastAPI + MediaPipe + SVM,
-                   │         │                            Postgres: face_processing_db, MinIO: face-images)
+                   │         │                            Postgres: face_processing_db; photo not stored)
                    │         └─▶ recommendation-service  (FastAPI + XGBoost, Postgres: recommendation_db,
                    │                                      Redis catalog cache; reads product-service
                    │                                      + face-processing-service)
@@ -193,8 +194,8 @@ the gateway, over `FACE_MAX_PIXELS` = 25 million pixels → 400):
    `OBLONG` — with a probability per shape. Default classifier: a calibrated **SVM (RBF)**
    (`FACE_SHAPE_CLASSIFIER=ml`, model `v2-full-real-20261005-svm`). `FACE_SHAPE_CLASSIFIER=rule`
    switches to the older threshold rules.
-5. **Storage** — the photo goes to the private `face-images` bucket; the result (shape,
-   measurements, probabilities, model version) to the `face_analyses` table.
+5. **Storage** — only the result (shape, measurements, probabilities, model version) goes to
+   the `face_analyses` table. The photo is processed in memory and never stored.
 
 The user can list and delete their past analyses (`/api/face-analysis/history`).
 

@@ -1,15 +1,15 @@
-"""Orchestrates a full `POST /analyze` request: classify, store the photo, persist the result.
+"""Orchestrates a full `POST /analyze` request: classify the photo, persist only the result.
 
-Depends on repository *interfaces* (constructor-injected), not concrete implementations — the
-`Depends` provider below wires the concrete `S3ImageStorageRepository`/
-`SqlAlchemyFaceAnalysisRepository` in. Per coder.md §3, repositories are the ONLY layer touching
-S3/DB; this service coordinates them so the router only ever calls one service entry point.
+The photo stays in memory for the request and is never stored. Depends on repository
+*interfaces* (constructor-injected), not concrete implementations — the `Depends` provider below
+wires the concrete `S3ImageStorageRepository`/`SqlAlchemyFaceAnalysisRepository` in (the image
+storage is kept wired but no longer used here). Per coder.md §3, repositories are the ONLY layer
+touching S3/DB; this service coordinates them so the router only ever calls one service entry point.
 """
 import logging
 import time
 import uuid
 
-from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends
 from starlette.concurrency import run_in_threadpool
 
@@ -30,18 +30,10 @@ from app.services.face_shape_service import analyze_face
 
 logger = logging.getLogger(__name__)
 
-# S3 key extension per allowed upload content type (the router validates the type).
-_EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
-
 
 class HistoryItemNotFoundError(Exception):
     """Raised when a history item doesn't exist, or exists but isn't owned by the
     caller — both cases use this same error so the router can't leak which is true."""
-
-
-class ImageStorageUnavailableError(Exception):
-    """Raised when the photo can't be uploaded to S3/MinIO (error or timeout) — the
-    router maps it to 503."""
 
 
 class FaceAnalysisService:
@@ -66,13 +58,13 @@ class FaceAnalysisService:
     async def analyze_and_store(
         self, user_id: uuid.UUID, data: bytes, filename: str | None, content_type: str
     ) -> AnalyzeResponse:
-        """Classify `data`, store it, persist the result, and return the response DTO.
+        """Classify `data`, persist only the result, and return the response DTO.
 
         Propagates `NoFaceDetectedError` / `MultipleFacesDetectedError` / `InvalidImageError` /
         `FacePoseError` / `FaceTooSmallError` from `analyze_face` unchanged — the router maps them to HTTP responses.
         `analyze_face` is CPU-bound, so it runs in the threadpool (keeps the event loop free).
-        Raises `ImageStorageUnavailableError` if the photo upload fails. `filename` is not
-        used in the S3 key (AC51).
+        The photo is never stored: `data` is dropped after the request. `filename` and
+        `content_type` are kept in the signature but no longer used.
         """
         started = time.perf_counter()
         outcome = await run_in_threadpool(
@@ -87,47 +79,21 @@ class FaceAnalysisService:
         measurements = outcome.measurements
         result = outcome.result
 
-        # The user's filename never goes into the key (AC51) — only a UUID + an extension
-        # derived from the already-validated content type.
-        s3_key = f"{uuid.uuid4()}{_EXTENSIONS.get(content_type, '')}"
-        try:
-            # boto3 is blocking — run it in the threadpool so a slow MinIO can't stall the loop.
-            await run_in_threadpool(
-                self._image_storage.upload, key=s3_key, data=data, content_type=content_type
-            )
-        except (ClientError, BotoCoreError) as exc:
-            logger.warning("Không thể tải ảnh %s lên bộ nhớ đối tượng", s3_key, exc_info=True)
-            raise ImageStorageUnavailableError("Không thể lưu ảnh lúc này.") from exc
-        image_url = self._image_storage.get_presigned_url(s3_key)
-
-        try:
-            row = await self._face_analysis_repo.create(
-                user_id=user_id,
-                s3_key=s3_key,
-                face_shape=result.face_shape,
-                measurements=measurements.model_dump(),
-                confidence=result.confidence,
-                model_version=result.model_version,
-                method=result.method,
-                probabilities={shape.value: p for shape, p in result.probabilities.items()},
-            )
-        except Exception:
-            # Don't leave an orphan photo behind: remove it (best effort), then re-raise the
-            # original DB error.
-            try:
-                await run_in_threadpool(self._image_storage.delete, s3_key)
-            except (ClientError, BotoCoreError):
-                logger.warning(
-                    "Không thể xóa ảnh mồ côi %s sau khi lưu DB thất bại", s3_key, exc_info=True
-                )
-            raise
+        row = await self._face_analysis_repo.create(
+            user_id=user_id,
+            face_shape=result.face_shape,
+            measurements=measurements.model_dump(),
+            confidence=result.confidence,
+            model_version=result.model_version,
+            method=result.method,
+            probabilities={shape.value: p for shape, p in result.probabilities.items()},
+        )
 
         return AnalyzeResponse(
             id=str(row.id),
             faceShape=result.face_shape,
             measurements=measurements,
             confidence=result.confidence,
-            imageUrl=image_url,
             probabilities=result.probabilities,
             method=result.method,
             modelVersion=result.model_version,
@@ -149,7 +115,6 @@ class FaceAnalysisService:
                 faceShape=row.face_shape,
                 measurements=row.measurements,
                 confidence=row.confidence,
-                imageUrl=self._image_storage.get_presigned_url(row.s3_key),
                 probabilities=row.probabilities,
                 method=row.method,
                 modelVersion=row.model_version,
@@ -192,25 +157,13 @@ class FaceAnalysisService:
 
         Raises `HistoryItemNotFoundError` if the row doesn't exist OR belongs to a
         different user (same error for both — no signal to the caller which is true).
-        The DB row is deleted first, then the S3 object (best effort): a storage failure
-        is logged but the item is already gone from the user's list, and a DB failure
-        never leaves a row pointing at a deleted photo.
+        Only the DB row is deleted — no photo is stored, so there is nothing else to remove.
         """
         row = await self._face_analysis_repo.get_by_id(analysis_id)
         if row is None or row.user_id != user_id:
             raise HistoryItemNotFoundError("Không tìm thấy lịch sử phân tích.")
 
         await self._face_analysis_repo.delete(analysis_id, user_id)
-
-        try:
-            await run_in_threadpool(self._image_storage.delete, row.s3_key)
-        except (ClientError, BotoCoreError):
-            logger.warning(
-                "Không thể xóa ảnh %s khỏi bộ nhớ đối tượng cho lịch sử %s",
-                row.s3_key,
-                analysis_id,
-                exc_info=True,
-            )
 
 
 def get_face_analysis_service(

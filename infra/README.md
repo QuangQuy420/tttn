@@ -67,6 +67,18 @@ docker compose down -v                          # remove everything, including P
 
 After `down -v`, the next `up` creates the databases again; run the seed command again.
 
+**One-time cleanup of old face photos.** face-processing-service no longer stores user photos
+(it only keeps the analysis result), but photos uploaded before that change are still in the
+`face-images` bucket. Delete them once, by hand (run from `infra/`, the stack must be up):
+
+```bash
+docker compose exec minio sh -c 'mc alias set local http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" && mc rm --recursive --force local/face-images'
+```
+
+Or empty the bucket in the MinIO console (http://localhost:9001). This cannot be undone. The
+bucket itself stays (empty): the service creates it again on every startup. Do **not** use
+`docker compose down -v` for this — it also wipes the `product-images` bucket and all databases.
+
 More ways to read the logs (run from `infra/`):
 
 ```bash

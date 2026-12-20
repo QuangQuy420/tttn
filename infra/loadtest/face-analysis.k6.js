@@ -3,7 +3,7 @@
 //   VUS=5 DURATION=30s K6_TOKEN=<jwt> K6_FACE=/fixtures/face.png SUMMARY_OUT=/out/face-5.json \
 //     k6 run face-analysis.k6.js
 //
-// Every request stores one analysis (photo + row) for the token's user.
+// Every request stores one analysis row (the photo is not stored) for the token's user.
 import http from "k6/http";
 import { check } from "k6";
 

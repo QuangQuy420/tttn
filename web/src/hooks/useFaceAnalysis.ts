@@ -31,8 +31,8 @@ export function useFaceAnalysis(): UseFaceAnalysisResult {
     setIsLoading(true);
     setError(null);
     // Clear the previous result up front — otherwise, while a second photo is being
-    // analyzed, the page would keep showing the FIRST photo's result (its imageUrl takes
-    // precedence over the freshly-selected local preview) until the new request resolves.
+    // analyzed, the page would keep showing the FIRST photo's result next to the
+    // freshly-selected local preview until the new request resolves.
     setResult(null);
     try {
       const analysis = await analyzeFace(file, token);

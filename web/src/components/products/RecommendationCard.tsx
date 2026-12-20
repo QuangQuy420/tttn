@@ -14,9 +14,11 @@ import type { RecommendedProduct } from "@/types/recommendation";
 interface RecommendationCardProps {
   product: RecommendedProduct;
   // Present only on the face-analysis page (RecommendationPreview → RecommendationGrid), where a
-  // second "Thử lên ảnh này" action draws the frame onto the already-uploaded static photo. In
+  // second "Thử lên ảnh này" action draws the frame onto the local preview photo of a fresh
+  // analysis (the photo is never stored, so history items don't pass this). In
   // that context the primary action is "Thêm vào giỏ hàng" instead of the live-camera "Thử kính
-  // AR" — elsewhere (onTryOnPhoto absent: /recommendations, home "Dành cho bạn") the card has the
+  // AR" — elsewhere (onTryOnPhoto absent: /recommendations, home "Dành cho bạn", a face-analysis
+  // history item) the card has the
   // same three actions as ProductCard (AR, add to cart, wishlist).
   onTryOnPhoto?: (product: RecommendedProduct) => void;
   // Debug view (`?debug=1`, read by RecommendationGrid): Preference/FaceFit score bars.

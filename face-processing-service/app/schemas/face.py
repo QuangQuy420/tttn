@@ -48,7 +48,6 @@ class AnalyzeResponse(BaseModel):
     faceShape: FaceShape
     measurements: FaceMeasurements
     confidence: float = Field(..., ge=0.0, le=1.0)
-    imageUrl: str = Field(..., description="Presigned GET URL for the uploaded photo")
     probabilities: dict[FaceShape, float] | None = Field(
         default=None, description="Probability of each of the 6 face shapes (sum ~ 1)"
     )

@@ -1,20 +1,20 @@
 """Router tests for the shared response envelope: `GET /analyses` pagination (AC3) and
 the error envelope on a 404 (AC2); plan 08: the new history fields, the head-pose 400 and
-`/internal/users/{userId}/latest-analysis`.
+`/internal/users/{userId}/latest-analysis`; plan 2026-12-19 (stop storing face images): no photo
+upload, no `imageUrl`, no storage call on delete.
 
 No real DB or MinIO — `get_face_analysis_service` is overridden with a real
 `FaceAnalysisService` built on in-memory fakes.
 """
-import asyncio
 import datetime as dt
 import io
 import os
-import re
 import uuid
 from collections.abc import Iterator
 from types import SimpleNamespace
 
 import pytest
+from botocore.exceptions import EndpointConnectionError
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -46,7 +46,6 @@ def _row(user_id: uuid.UUID) -> SimpleNamespace:
         face_shape=FaceShape.OVAL,
         measurements=_MEASUREMENTS,
         confidence=0.8,
-        s3_key=f"{uuid.uuid4()}.jpg",
         created_at=dt.datetime(2026, 9, 30, 10, 0, tzinfo=dt.timezone.utc),
         probabilities={"OVAL": 0.7, "ROUND": 0.1, "SQUARE": 0.05, "HEART": 0.05, "DIAMOND": 0.05, "OBLONG": 0.05},
         method="ml",
@@ -78,18 +77,24 @@ class FakeFaceAnalysisRepository:
 
 
 class FakeImageStorage:
+    """Behaves like MinIO being down (AC5): every call is recorded, then fails. The service
+    keeps it injected but must never call it (plan 2026-12-19)."""
+
     def __init__(self) -> None:
-        self.uploaded: list[str] = []
-        self.deleted: list[str] = []
+        self.calls: list[str] = []
+
+    def _down(self, method: str):
+        self.calls.append(method)
+        raise EndpointConnectionError(endpoint_url="http://minio:9000")
 
     def upload(self, key: str, data: bytes, content_type: str) -> None:
-        self.uploaded.append(key)
+        self._down("upload")
 
     def get_presigned_url(self, key: str) -> str:
-        return f"http://minio/{key}"
+        return self._down("get_presigned_url")
 
     def delete(self, key: str) -> None:
-        self.deleted.append(key)
+        self._down("delete")
 
 
 def _image_bytes(width: int, height: int, fmt: str = "JPEG", mode: str = "RGB") -> bytes:
@@ -105,10 +110,18 @@ def rows() -> list[SimpleNamespace]:
 
 
 @pytest.fixture
-def client(rows: list[SimpleNamespace]) -> Iterator[TestClient]:
-    service = FaceAnalysisService(
-        FakeImageStorage(), FakeFaceAnalysisRepository(rows), RuleBasedClassifier(), 25.0
-    )
+def storage() -> FakeImageStorage:
+    return FakeImageStorage()
+
+
+@pytest.fixture
+def repo(rows: list[SimpleNamespace]) -> FakeFaceAnalysisRepository:
+    return FakeFaceAnalysisRepository(rows)
+
+
+@pytest.fixture
+def client(storage: FakeImageStorage, repo: FakeFaceAnalysisRepository) -> Iterator[TestClient]:
+    service = FaceAnalysisService(storage, repo, RuleBasedClassifier(), 25.0)
     app.dependency_overrides[get_face_analysis_service] = lambda: service
     try:
         yield TestClient(app)
@@ -138,6 +151,33 @@ def test_list_analyses_returns_model_fields(client: TestClient) -> None:
     assert item["modelVersion"] == "v2-full-real-20261005-svm"
     assert item["probabilities"]["OVAL"] == 0.7
     assert item["quality"] is None
+
+
+def test_list_analyses_items_have_no_image_url_ac2_ac3(
+    client: TestClient, storage: FakeImageStorage, rows: list[SimpleNamespace]
+) -> None:
+    response = client.get("/analyses", headers={"X-User-Id": str(USER_ID)})
+
+    assert response.status_code == 200
+    items = response.json()["data"]
+    assert [item["id"] for item in items] == [str(r.id) for r in rows]
+    assert all("imageUrl" not in item for item in items)
+    assert storage.calls == []
+
+
+def test_delete_analysis_returns_no_content_without_calling_storage_ac6(
+    client: TestClient,
+    storage: FakeImageStorage,
+    repo: FakeFaceAnalysisRepository,
+    rows: list[SimpleNamespace],
+) -> None:
+    target = rows[1].id
+
+    response = client.delete(f"/analyses/{target}", headers={"X-User-Id": str(USER_ID)})
+
+    assert response.status_code == 204
+    assert target not in [r.id for r in repo.rows]
+    assert storage.calls == []
 
 
 def test_delete_unknown_analysis_returns_not_found_envelope(client: TestClient) -> None:
@@ -213,57 +253,45 @@ def _fake_outcome(*args, **kwargs) -> FaceAnalysisOutcome:
 
 
 class _CreatingRepo(FakeFaceAnalysisRepository):
+    """Records each `create(**kwargs)` and stores a row built from them, newest first."""
+
+    def __init__(self, rows: list[SimpleNamespace]) -> None:
+        super().__init__(rows)
+        self.created: list[dict] = []
+
     async def create(self, **kwargs):
+        self.created.append(kwargs)
         row = _row(kwargs["user_id"])
-        row.s3_key = kwargs["s3_key"]
         self.rows.insert(0, row)
         return row
 
 
-class _FailingCreateRepo(FakeFaceAnalysisRepository):
-    async def create(self, **kwargs):
-        raise RuntimeError("db down")
-
-
-def test_analyze_stores_photo_under_key_without_user_filename_ac51(
+def test_analyze_persists_result_without_storing_photo_ac1_ac3_ac5(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(face_analysis_service, "analyze_face", _fake_outcome)
     storage = FakeImageStorage()
-    service = FaceAnalysisService(storage, _CreatingRepo([]), RuleBasedClassifier(), 25.0)
+    repo = _CreatingRepo([])
+    service = FaceAnalysisService(storage, repo, RuleBasedClassifier(), 25.0)
     app.dependency_overrides[get_face_analysis_service] = lambda: service
     try:
         response = TestClient(app).post(
             "/analyze",
-            files={"file": ("anh-rieng-cua-toi.jpg", _image_bytes(8, 8), "image/jpeg")},
+            files={"file": ("face.jpg", _image_bytes(8, 8), "image/jpeg")},
             headers={"X-User-Id": str(USER_ID)},
         )
     finally:
         app.dependency_overrides.clear()
 
     assert response.status_code == 200
-    assert response.json()["data"]["faceShape"] == "OVAL"
-    [key] = storage.uploaded
-    assert "anh-rieng-cua-toi" not in key
-    assert re.fullmatch(r"[0-9a-f-]{36}\.jpg", key)
-
-
-def test_analyze_db_failure_after_upload_deletes_photo_ac50(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(face_analysis_service, "analyze_face", _fake_outcome)
-    storage = FakeImageStorage()
-    service = FaceAnalysisService(storage, _FailingCreateRepo([]), RuleBasedClassifier(), 25.0)
-
-    with pytest.raises(RuntimeError, match="db down"):
-        asyncio.run(
-            service.analyze_and_store(
-                user_id=USER_ID, data=b"img", filename="face.jpg", content_type="image/jpeg"
-            )
-        )
-
-    assert len(storage.uploaded) == 1
-    assert storage.deleted == storage.uploaded
+    data = response.json()["data"]
+    assert data["faceShape"] == "OVAL"
+    assert "imageUrl" not in data
+    assert storage.calls == []
+    [created] = repo.created
+    assert "s3_key" not in created
+    assert created["user_id"] == USER_ID
+    assert data["id"] == str(repo.rows[0].id)
 
 
 _INTERNAL_KEY = {"X-Internal-Key": os.environ["INTERNAL_API_KEY"]}

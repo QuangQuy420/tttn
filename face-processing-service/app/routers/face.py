@@ -27,7 +27,6 @@ from app.schemas.face import AnalyzeResponse
 from app.services.face_analysis_service import (
     FaceAnalysisService,
     HistoryItemNotFoundError,
-    ImageStorageUnavailableError,
     get_face_analysis_service,
 )
 from app.services.face_shape_service import (
@@ -79,8 +78,8 @@ async def analyze(
 ) -> ApiResponse[AnalyzeResponse]:
     """`POST /analyze` — finds the face shape in one uploaded photo (JPEG/PNG/WebP, 10 MB max).
     Access: trusts `X-User-Id` from the gateway (400 when missing or not a UUID).
-    Writes a `face_analyses` row. Side effect: uploads the photo to MinIO/S3 and removes it
-    again if the DB insert fails. 400 for a bad photo or face, 503 when storage is down."""
+    Writes a `face_analyses` row (result only). The photo is processed in memory and never
+    stored. 400 for a bad photo or face."""
     user_id = _require_user_id(x_user_id)
 
     if file.content_type not in _ALLOWED_CONTENT_TYPES:
@@ -124,11 +123,6 @@ async def analyze(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except FaceTooSmallError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    except ImageStorageUnavailableError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Không thể lưu ảnh lúc này — vui lòng thử lại sau.",
-        ) from exc
     return ok(result)
 
 
@@ -141,7 +135,7 @@ async def list_analyses(
 ) -> ApiResponse[list[AnalyzeResponse]]:
     """`GET /analyses` — one page of the caller's past face analyses, newest first.
     Access: trusts `X-User-Id` from the gateway (400 when missing or not a UUID).
-    Reads `face_analyses`; each item has a presigned photo URL."""
+    Reads `face_analyses`; items hold the result only (no photo is stored)."""
     user_id = _require_user_id(x_user_id)
     items, total = await service.list_history(user_id, page=page, limit=limit)
     return paginated(items, total, page, limit)
@@ -155,8 +149,7 @@ async def delete_analysis(
 ) -> None:
     """`DELETE /analyses/{analysis_id}` — deletes one of the caller's face analyses (204).
     Access: trusts `X-User-Id` from the gateway. 404 when the row is missing or not the
-    caller's. Deletes the `face_analyses` row first.
-    Side effect: then deletes the stored photo from MinIO/S3 (best effort, only logged)."""
+    caller's. Deletes only the `face_analyses` row (no photo is stored)."""
     user_id = _require_user_id(x_user_id)
     try:
         await service.delete_history_item(user_id=user_id, analysis_id=analysis_id)
