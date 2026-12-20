@@ -34,7 +34,6 @@ export interface FaceAnalysisResult {
   faceShape: FaceShapeTag;
   measurements: FaceMeasurements;
   confidence: number;
-  imageUrl: string;
   probabilities?: FaceShapeProbabilities | null;
   method?: FaceClassifierMethod | null;
   modelVersion?: string | null;

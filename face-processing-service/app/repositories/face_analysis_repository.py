@@ -15,7 +15,6 @@ class IFaceAnalysisRepository(Protocol):
     async def create(
         self,
         user_id: uuid.UUID,
-        s3_key: str,
         face_shape: FaceShape,
         measurements: dict,
         confidence: float,
@@ -61,7 +60,6 @@ class SqlAlchemyFaceAnalysisRepository:
     async def create(
         self,
         user_id: uuid.UUID,
-        s3_key: str,
         face_shape: FaceShape,
         measurements: dict,
         confidence: float,
@@ -71,7 +69,6 @@ class SqlAlchemyFaceAnalysisRepository:
     ) -> FaceAnalysis:
         row = FaceAnalysis(
             user_id=user_id,
-            s3_key=s3_key,
             face_shape=face_shape,
             measurements=measurements,
             confidence=confidence,

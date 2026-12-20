@@ -75,6 +75,6 @@ requests, not only p95. Results: `results-local/recommendations-10vu-cold.json` 
 - The fixture is a small 384×384 PNG; real phone photos are larger and slower to analyze.
 - face-processing-service runs face detection one request at a time (a lock), so throughput of
   `analyze` stops growing once the lock is the bottleneck.
-- Every `analyze` request stores one analysis (row + photo in MinIO) for the k6 user, and every
-  `for-you` request stores one recommendation impression.
+- Every `analyze` request stores one analysis row (the photo is not stored) for the k6 user, and
+  every `for-you` request stores one recommendation impression.
 - Results of the 2026-11-28 run and their reading: `infra/docs/test-report.md`.

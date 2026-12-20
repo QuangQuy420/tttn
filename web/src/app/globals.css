@@ -1896,19 +1896,11 @@ main {
   border-radius: 8px;
   overflow: hidden;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text);
   background: repeating-linear-gradient(135deg, #ede6d8, #ede6d8 12px, #e4dbc9 12px, #e4dbc9 24px);
-}
-
-.face-analysis__history-thumb-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.face-analysis__history-thumb-placeholder {
-  width: 100%;
-  height: 100%;
 }
 
 .face-analysis__history-details {

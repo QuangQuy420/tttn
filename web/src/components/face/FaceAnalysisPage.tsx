@@ -156,10 +156,11 @@ export function FaceAnalysisPage() {
 
   const activeResult = selectedHistoryItem ?? result;
 
-  // Static-photo try-on (FR1/FR2): which recommended frame (if any) is being tried on the active
-  // photo. Reset whenever the active photo itself changes, so switching photos never leaves a
-  // stale overlay drawn from the previous photo's landmarks (T6). Same render-time-adjustment
-  // pattern as above.
+  // Static-photo try-on (FR1/FR2): which recommended frame (if any) is being tried on the local
+  // preview photo. Only a fresh result has that photo — the server never stores it, so a history
+  // item has none. Reset whenever the active result changes, so switching never leaves a stale
+  // overlay drawn from a previous photo's landmarks (T6). Same render-time-adjustment pattern as
+  // above.
   const [selectedFrame, setSelectedFrame] = useState<RecommendedProduct | null>(null);
   const [previousActiveResult, setPreviousActiveResult] = useState(activeResult);
   if (activeResult !== previousActiveResult) {
@@ -170,7 +171,7 @@ export function FaceAnalysisPage() {
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const overlayThumbnail = selectedFrame ? pickTryOnImage(selectedFrame) : null;
   const { status: overlayStatus, errorMessage: overlayErrorMessage } = useStaticFaceOverlay({
-    photoUrl: selectedFrame ? (activeResult?.imageUrl ?? null) : null,
+    photoUrl: selectedFrame && !selectedHistoryItem ? previewUrl : null,
     overlayImageUrl: overlayThumbnail?.imageUrl ?? null,
     canvasRef: overlayCanvasRef,
   });
@@ -286,9 +287,9 @@ export function FaceAnalysisPage() {
     }
   }
 
-  // Derive from `activeResult` (not just `result`) so a selected history item's photo also shows
-  // here, not only a fresh upload's (plan T6 note).
-  const displayImageUrl = activeResult?.imageUrl ?? previewUrl;
+  // The photo is never stored on the server, so only the local preview can be shown — and only
+  // for the fresh result it belongs to. A selected history item shows no photo.
+  const displayImageUrl = selectedHistoryItem ? null : previewUrl;
   const confidencePct = activeResult ? Math.round(activeResult.confidence * 100) : null;
   const isLowConfidence = confidencePct !== null && confidencePct < 70;
 
@@ -393,7 +394,9 @@ export function FaceAnalysisPage() {
               />
             ) : (
               <p className="face-analysis__preview-placeholder">
-                Kéo thả ảnh chân dung vào đây, hoặc bấm Chọn tệp
+                {selectedHistoryItem
+                  ? "Kết quả cũ không kèm ảnh — ảnh của bạn không được lưu."
+                  : "Kéo thả ảnh chân dung vào đây, hoặc bấm Chọn tệp"}
               </p>
             )}
           </div>
@@ -429,7 +432,7 @@ export function FaceAnalysisPage() {
         >
           <path d="M12 2l8 4v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-4z" />
         </svg>
-        Ảnh của bạn được lưu trữ riêng tư và chỉ dùng để phân tích dáng khuôn mặt.
+        Ảnh của bạn không được lưu trên máy chủ — chỉ dùng để phân tích dáng khuôn mặt rồi bị xoá ngay.
       </p>
     </div>
   );
@@ -469,11 +472,16 @@ export function FaceAnalysisPage() {
                 <p className="face-analysis__section-label">Gọng kính gợi ý cho bạn</p>
                 <RecommendationPreview
                   faceShape={activeResult.faceShape}
-                  onTryOnPhoto={(frame) => {
-                    setSelectedFrame(frame);
-                    // Plan 05 (AC7): photo try-on counts as a TRY_ON for the analysed face shape.
-                    track("TRY_ON", frame.id, { faceShape: activeResult.faceShape });
-                  }}
+                  // A history item has no photo to try frames on — hide that button for it.
+                  onTryOnPhoto={
+                    selectedHistoryItem
+                      ? undefined
+                      : (frame) => {
+                          setSelectedFrame(frame);
+                          // Plan 05 (AC7): photo try-on counts as a TRY_ON for the analysed face shape.
+                          track("TRY_ON", frame.id, { faceShape: activeResult.faceShape });
+                        }
+                  }
                 />
               </div>
             </div>
@@ -562,13 +570,17 @@ export function FaceAnalysisPage() {
             {history.map((item) => (
               <div key={item.id} className="face-analysis__history-item">
                 <div className="face-analysis__history-top">
-                  <div className="face-analysis__history-thumb">
-                    <ImageWithFallback
-                      src={item.imageUrl}
-                      alt="Ảnh khuôn mặt đã phân tích trước đó"
-                      className="face-analysis__history-thumb-image"
-                      placeholderClassName="face-analysis__history-thumb-image face-analysis__history-thumb-placeholder"
-                    />
+                  <div className="face-analysis__history-thumb" aria-hidden="true">
+                    <svg
+                      width="26"
+                      height="26"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
+                      <ellipse cx="12" cy="12" rx="6.5" ry="9" />
+                    </svg>
                   </div>
                   <div className="face-analysis__history-details">
                     <div>

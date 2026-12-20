@@ -22,7 +22,7 @@ Meanwhile `product-service` already publishes `product.updated` / `product.delet
 in `docker compose` (used by order-service for carts).
 
 The gateway also had no rate limit, although the docs said it did. Login, register and the
-password-reset routes can be brute-forced, face analysis is expensive (MediaPipe + S3 upload),
+password-reset routes can be brute-forced, face analysis is expensive (MediaPipe + ML model),
 and `POST /api/events` writes to RabbitMQ.
 
 Requirements: a cache is never the source of truth (losing Redis must keep the system correct,

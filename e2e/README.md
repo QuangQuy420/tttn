@@ -90,4 +90,5 @@ Each full run adds to the local DB (allowed for local dev only):
 - 3 orders for that customer (all `CONFIRMED`) with their payments, saga logs and outbox rows;
   stock of the 3 bought variants goes down by 1 each.
 - 1 five-star review on the cheapest product with price ≥ 1,000,000.
-- 1 face analysis (row + photo in MinIO) and the behavior events sent by the web (views, try-on…).
+- 1 face analysis (row only; the photo is not stored) and the behavior events sent by the web
+  (views, try-on…).

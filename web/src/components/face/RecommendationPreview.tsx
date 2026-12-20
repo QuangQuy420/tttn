@@ -14,14 +14,15 @@ const PREVIEW_LIMIT = 4;
 interface RecommendationPreviewProps {
   faceShape: FaceShapeTag;
   // Forwarded to RecommendationGrid/RecommendationCard — present only on the face-analysis page,
-  // where FaceAnalysisPage uses it to pick a frame to try on the active photo.
+  // where FaceAnalysisPage uses it to pick a frame to try on the local preview photo (fresh
+  // result only — the photo is never stored, so a history item passes undefined).
   onTryOnPhoto?: (product: RecommendedProduct) => void;
 }
 
 // Always fetches as soon as it mounts (or `faceShape` changes) — callers decide WHEN that
 // happens, not this component: mounted immediately for a fresh analysis result (auto-show at the
 // moment of highest intent), or only mounted after a "Xem gợi ý" click for a history item
-// (on-demand, so browsing history doesn't fire one /recommend call per past photo).
+// (on-demand, so browsing history doesn't fire one /recommend call per past analysis).
 export function RecommendationPreview({ faceShape, onTryOnPhoto }: RecommendationPreviewProps) {
   const { items, isLoading, error, recommend } = useRecommendations();
 

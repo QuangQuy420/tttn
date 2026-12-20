@@ -33,7 +33,7 @@ recommendation and virtual try-on. It runs **locally only** via Docker Compose.
 | product-service          | NestJS + TypeScript | Postgres `product_db` + S3/MinIO (product images) |
 | order-service            | Spring Boot (Java) + Maven | Postgres `order_db` + Redis (carts) |
 | payment-service          | NestJS + TypeScript | Postgres `payment_db` (internal-only, driven by RabbitMQ) |
-| face-processing-service  | Python + FastAPI + MediaPipe | Postgres `face_processing_db` + S3/MinIO (face images) |
+| face-processing-service  | Python + FastAPI + MediaPipe | Postgres `face_processing_db` (photo processed in memory, never stored) |
 | recommendation-service   | Python + FastAPI + XGBoost | Postgres `recommendation_db` (behavior events, impressions) + Redis (catalog cache `rec:catalog:v1`, TTL 300 s) |
 | web                      | Next.js + TypeScript | — (MediaPipe + AR try-on run in the browser) |
 
@@ -97,7 +97,7 @@ up in a DLQ instead of blocking the queue.
 ```
 browser → api-gateway → user-service              (register / login → JWT)
 browser → api-gateway → product-service           (browse catalog, wishlist, reviews)
-browser → api-gateway → face-processing-service   (upload photo → landmarks → face shape)    → S3/MinIO
+browser → api-gateway → face-processing-service   (upload photo → landmarks → face shape; photo not stored)
 browser (client-side)                             (virtual try-on: MediaPipe + Canvas 2D overlay)
 browser → api-gateway → RabbitMQ behavior-events  (VIEW / TRY_ON; LIKE, ADD_TO_CART, PURCHASE come from the services)
                          RabbitMQ → recommendation-service (stores interactions)
@@ -127,7 +127,8 @@ browser → api-gateway → order-service             (cancel a paid order → r
   limit — [ADR 0005](adr/0005-redis-cache-and-event-invalidation.md).
 - **Connection pooling** — PgBouncer in session mode between the services and Postgres —
   [ADR 0006](adr/0006-pgbouncer-connection-pooling.md).
-- **Face image storage** — S3, local via MinIO; private bucket + presigned URLs.
+- **Face images** — not stored: the photo is processed in memory and only the result row is
+  saved. The service still creates an empty `face-images` bucket in MinIO on startup.
 
 ## Layered design (per backend service)
 
