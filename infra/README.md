@@ -125,8 +125,10 @@ Things worth knowing during the demo:
   plus the face-shape score. To show the XGBoost ranker at work, use one account to open a few
   products (stay ≥ 2 s each), try some on, add to the wishlist / cart, then reload the home page.
   The reasons under each product ("Hợp dáng mặt …", "Giống kiểu gọng bạn hay xem") change with it.
-- **Rate limits.** Login / register allow 5 requests per minute and face analysis 10 per minute,
-  per user or IP. If a 429 appears, wait one minute or run `docker compose restart api-gateway`.
+- **Rate limits.** Login / register allow 5 requests per minute, face analysis 10 per minute and
+  the AI chat 10 messages per minute, per user or IP. Inside Docker all guests share one IP, so
+  guests together get 10 chat messages per minute (`RATE_LIMIT_CHAT` in `api-gateway/.env`). If a
+  429 appears, wait one minute or run `docker compose restart api-gateway`.
 - **Saga logs.** Every step of an order is listed at `/admin/saga-logs`.
 - **Model versions.** On `/admin/ai-models`, "Dùng phiên bản này" switches the served model at
   once, without a restart; the next face analysis and the next "Dành cho bạn" use it (the new

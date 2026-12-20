@@ -77,6 +77,7 @@ only slower); permissions TTL ≤ 60 s; catalog TTL ≤ 300 s; one gateway insta
    | `POST /api/auth/register`, `/login`, `/forgot-password`, `/reset-password` | 5 | `RATE_LIMIT_AUTH` |
    | `POST /api/face-analysis/analyze` | 10 | `RATE_LIMIT_FACE_ANALYZE` |
    | `POST /api/events` | 60 | `RATE_LIMIT_EVENTS` |
+   | `POST /api/chat` | 10 | `RATE_LIMIT_CHAT` |
    | every other route | 100 | `RATE_LIMIT_DEFAULT` |
    | `GET /health` | not limited (`@SkipThrottle()`, Docker healthcheck) | — |
 

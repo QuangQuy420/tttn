@@ -71,6 +71,44 @@ describe('RecommendationProxyService', () => {
     });
   });
 
+  describe('chat', () => {
+    const body = {
+      messages: [{ role: 'user', content: 'Mặt tròn nên đeo kính gì?' }],
+    };
+
+    it('forwards the body to POST /chat with a 30 s timeout and returns the downstream data (AC2)', async () => {
+      const envelope = {
+        success: true,
+        message: 'Thành công',
+        data: { reply: 'Bạn nên chọn gọng vuông.', products: [{ id: 'p1' }] },
+      };
+      httpService.post.mockReturnValue(of(axiosResponse(envelope)));
+
+      const result = await service.chat(body);
+
+      expect(httpService.post).toHaveBeenCalledWith(
+        `${RECOMMENDATION_SERVICE_URL}/chat`,
+        body,
+        { timeout: 30000 },
+      );
+      expect(result).toEqual(envelope);
+    });
+
+    it('maps a downstream timeout to 504 Gateway Timeout (AC7)', async () => {
+      const axiosError = {
+        isAxiosError: true,
+        code: 'ECONNABORTED',
+        message: 'timeout of 30000ms exceeded',
+      } as AxiosError;
+      httpService.post.mockReturnValue(throwError(() => axiosError));
+
+      await expect(service.chat(body)).rejects.toMatchObject({
+        status: HttpStatus.GATEWAY_TIMEOUT,
+        response: 'recommendation-service không phản hồi kịp thời',
+      });
+    });
+  });
+
   describe('forYou', () => {
     it('forwards X-User-Id + query to GET /recommendations/for-you and returns the body unchanged (AC10)', async () => {
       const envelope = {

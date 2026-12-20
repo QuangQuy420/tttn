@@ -15,3 +15,6 @@ os.environ.setdefault("PRODUCT_CONSUMER_ENABLED", "false")
 # Forced (not `setdefault`): a local `.env` sets a model version, but tests must stay
 # model-free (legacy mode) so the app lifespan never loads `models/preference/`.
 os.environ["PREFERENCE_MODEL_VERSION"] = ""
+# Forced: a local `.env` with a real Gemini key must never make tests call the Gemini API.
+os.environ["GEMINI_API_KEY"] = ""
+os.environ["GEMINI_MODEL"] = ""

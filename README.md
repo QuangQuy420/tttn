@@ -126,6 +126,7 @@ an unreachable service **503**.
 | `/api/face-analysis/*` (analyze, history) | face-processing-service | logged in |
 | `POST /api/recommendations` | recommendation-service | public (personalized when logged in) |
 | `GET /api/recommendations/for-you` | recommendation-service | logged in |
+| `POST /api/chat` (AI chat) | recommendation-service | public |
 | `/api/admin/ai/*`, `/api/admin/analytics/*` | face-processing-service / recommendation-service | `order:manage` |
 | `POST /api/events` | RabbitMQ `behavior-events` | public (events of anonymous users are dropped) |
 
@@ -148,7 +149,8 @@ an unreachable service **503**.
   their password through the gateway. Seeded roles: `ADMIN` (all six permissions above) and `CUSTOMER` (none).
 - **Rate limit** — in-memory (`@nestjs/throttler`), per user (valid JWT) or per IP, per route,
   in a 60 s window: 5 for register / login / forgot / reset password, 10 for
-  `POST /api/face-analysis/analyze`, 60 for `POST /api/events`, 100 for the rest. Over it →
+  `POST /api/face-analysis/analyze`, 60 for `POST /api/events`, 10 for `POST /api/chat`, 100 for
+  the rest. Over it →
   **429** `TOO_MANY_REQUESTS` with a Vietnamese message. `/health` is never limited. All
   limits are configurable in `api-gateway/.env`.
 - **Request id** — every request gets an `X-Request-Id` (a valid one sent by the client is
@@ -345,7 +347,8 @@ The gateway enforces the permissions; the web only hides what the user cannot op
   level (not shown by default; set `LOGGING_LEVEL_COM_TTTN_USERSERVICE=DEBUG` in
   `user-service/.env` to read it locally).
 - **Rate limit is per gateway instance** (in memory), and inside Docker all guests share one
-  IP bucket per route.
+  IP bucket per route (so guests together get 10 AI chat messages per minute; change it with
+  `RATE_LIMIT_CHAT`).
 - **Money as JS numbers in payment-service.** The mock payment compares amounts as
   JavaScript floats (fine for VND totals, not exact decimal arithmetic).
 - **Role editing is only partly guarded.** A `role:manage` holder can still add permissions to

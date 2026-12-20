@@ -25,6 +25,7 @@ from app.repositories.model_settings_repository import (
 )
 from app.repositories.product_event_consumer import ProductEventConsumer
 from app.routers.admin import router as admin_router
+from app.routers.chat import router as chat_router
 from app.routers.internal import router as internal_router
 from app.routers.recommend import router as recommend_router
 from app.schemas.common import error_body
@@ -175,6 +176,7 @@ app = FastAPI(title="recommendation-service", lifespan=lifespan)
 app.add_middleware(RequestIdMiddleware)
 
 app.include_router(recommend_router)
+app.include_router(chat_router)
 app.include_router(internal_router)
 app.include_router(admin_router)
 

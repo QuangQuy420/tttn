@@ -31,6 +31,8 @@ export interface AppConfig {
   rateLimitFaceAnalyze: number;
   /** `@RateLimitTier('events')`: `POST /api/events`. */
   rateLimitEvents: number;
+  /** `@RateLimitTier('chat')`: `POST /api/chat`. */
+  rateLimitChat: number;
 }
 
 /** Env value as a finite positive integer, else `fallback` (a NaN limit would break the throttler). */
@@ -63,5 +65,6 @@ export default (): { app: AppConfig } => ({
     rateLimitAuth: positiveInt(process.env.RATE_LIMIT_AUTH, 5),
     rateLimitFaceAnalyze: positiveInt(process.env.RATE_LIMIT_FACE_ANALYZE, 10),
     rateLimitEvents: positiveInt(process.env.RATE_LIMIT_EVENTS, 60),
+    rateLimitChat: positiveInt(process.env.RATE_LIMIT_CHAT, 10),
   },
 });

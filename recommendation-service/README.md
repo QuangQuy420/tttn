@@ -15,6 +15,12 @@ personalized ranker (PreferenceScore).
   (400 otherwise): personal list from the user's behavior + their latest (or chosen) face
   analysis; purchased products are left out; top-10 has at most 3 per frame shape and 3 per
   brand; one row is logged to `recommendation_impressions`.
+- `POST /chat` — AI eyewear consultant (Gemini API, one non-streaming call): body
+  `{ messages: [{ role: "user" | "assistant", content }] }` (1–20 messages, content 1–1000 chars,
+  last one from the user) → `{ reply, products }` — a Vietnamese reply plus at most
+  `CHAT_MAX_PRODUCTS` (4) catalog products. The catalog table in the prompt comes from the
+  cached catalog; product ids not in it are dropped. Stateless: nothing is stored. The Gemini
+  call carries no `X-Request-Id` and no user data (the chat text does go to Google).
 - PreferenceScore: XGBoost ranker from `models/preference/<version>/` — the version chosen on
   the admin "Model AI" page (saved in `model_settings`), else `PREFERENCE_MODEL_VERSION`
   (cold-start users → normalized popularity). FaceFitScore: face-shape probabilities ×
@@ -34,9 +40,9 @@ personalized ranker (PreferenceScore).
 ```
 app/
   main.py         # FastAPI entrypoint, logging + request-id middleware, lifespan (starts both consumers), error envelope
-  routers/        # recommend (+ /health, /health/ready), internal (/internal/*), admin (/admin/*)
-  services/       # hybrid ranking (pure) + recommendation use-cases; behavior event ingest
-  repositories/   # product-service + face-processing clients; Redis catalog cache; interactions / impressions repos; RabbitMQ consumers
+  routers/        # recommend (+ /health, /health/ready), chat (/chat), internal (/internal/*), admin (/admin/*)
+  services/       # hybrid ranking (pure) + recommendation use-cases; AI chat; behavior event ingest
+  repositories/   # product-service + face-processing + Gemini clients; Redis catalog cache; interactions / impressions repos; RabbitMQ consumers
   db/             # SQLAlchemy async engine/session + ORM models (interactions, impressions, model_settings)
   schemas/        # Pydantic DTOs (incl. the behavior event payload)
   core/           # config, internal-key auth, face-shape→frame mapping config, model registry, request id + logging
@@ -189,6 +195,14 @@ score as is — the defaults are a product choice, see
 `CATALOG_TTL_SECONDS` (300 — Redis catalog cache and in-process product stats),
 `STATS_WINDOW_DAYS` (180 — popularity replays only this many days of events),
 `MAX_PER_FRAME_SHAPE` / `MAX_PER_BRAND` have defaults.
+
+**Chat (`POST /chat`) needs `GEMINI_API_KEY` and `GEMINI_MODEL`** in your local `.env` (key and
+model name from Google AI Studio; free-tier model names and quotas change, so there is no default
+model). Either one empty → `POST /chat` answers 503 and everything else works. Never commit the
+key. `GEMINI_BASE_URL` (`https://generativelanguage.googleapis.com/v1beta`),
+`GEMINI_TIMEOUT_SECONDS` (20 — keep it below the gateway's 30 s chat timeout),
+`CHAT_CATALOG_MAX_PRODUCTS` (200 — products listed in the prompt) and `CHAT_MAX_PRODUCTS`
+(4 — products returned per reply) have defaults.
 
 ## Notes
 - The catalog is cached in Redis (`rec:catalog:v1`, `CATALOG_TTL_SECONDS`) and cleared by

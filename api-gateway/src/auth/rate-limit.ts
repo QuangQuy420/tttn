@@ -5,12 +5,12 @@ import { verifyBearerToken } from './jwt.guard';
 export const RATE_LIMIT_TIER = 'rateLimitTier';
 
 /** Stricter rate-limit buckets; routes without a tier use `RATE_LIMIT_DEFAULT`. */
-export type RateLimitTierName = 'auth' | 'faceAnalyze' | 'events';
+export type RateLimitTierName = 'auth' | 'faceAnalyze' | 'events' | 'chat';
 
 /**
  * Puts a route on a stricter rate-limit tier. The limit itself is read from
- * config (`RATE_LIMIT_AUTH` / `RATE_LIMIT_FACE_ANALYZE` / `RATE_LIMIT_EVENTS`)
- * by the `ThrottlerModule` factory in `app.module.ts`.
+ * config (`RATE_LIMIT_AUTH` / `RATE_LIMIT_FACE_ANALYZE` / `RATE_LIMIT_EVENTS` /
+ * `RATE_LIMIT_CHAT`) by the `ThrottlerModule` factory in `app.module.ts`.
  */
 export const RateLimitTier = (tier: RateLimitTierName) =>
   SetMetadata(RATE_LIMIT_TIER, tier);
