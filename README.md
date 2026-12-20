@@ -49,7 +49,7 @@ register / login
   [Service-to-service communication](#service-to-service-communication).
 - **Database-per-service** — one Postgres server, a separate database per service
   (`auth_db`, `product_db`, `order_db`, `payment_db`, `face_processing_db`,
-  `recommendation_db`). A service never reads another service's tables.
+  `recommendation_db`, `chat_db`). A service never reads another service's tables.
 - **Redis** — three separate uses: `order-service` carts (data), the gateway's permissions
   cache and `recommendation-service`'s product catalog cache. The two caches are never the
   source of truth: if Redis is down, both services keep working, just slower.
@@ -92,14 +92,15 @@ register / login
 | **`payment-service`** | NestJS + TypeScript + TypeORM | Mock payment for the checkout saga; driven only by RabbitMQ (not routed by the gateway) |
 | **`face-processing-service`** | Python + FastAPI | MediaPipe face landmarks → geometric features → face-shape classifier (calibrated SVM, rule-based fallback); analysis history |
 | **`recommendation-service`** | Python + FastAPI | Hybrid ranking `finalScore = α·preferenceScore + β·faceFitScore`; stores behavior events; behavior analytics |
+| **`chat-service`** | Python + FastAPI | AI glasses assistant on the Gemini API (free tier): function calling over the public catalog only, question / answer guards, chat history and token counts |
 | **`web`** | Next.js 16 + React 19 + TypeScript | Storefront, face analysis UI, recommendations, virtual try-on (AR), admin dashboard |
 | **`infra`** | Docker Compose | `docker-compose.yml`, hot-reload overlay, Postgres init script, seed data, shared contracts, docs/ADRs |
 | **`ml`** | Python (offline) | Training pipelines for the two models. Not a service, not in Compose — see [Machine learning](#machine-learning-offline) |
 | `.github/workflows/ci.yml` | GitHub Actions | CI: one job per service, run only when that service's folder changed |
 
-> ✅ **All eight services are real and build** (seven backend services + `web`). Compose runs
-> **13 containers**: those eight plus `postgres`, `pgbouncer`, `redis`, `minio`, `rabbitmq`.
-> Every container has a healthcheck, and the eight service containers restart by themselves when
+> ✅ **All nine services are real and build** (eight backend services + `web`). Compose runs
+> **14 containers**: those nine plus `postgres`, `pgbouncer`, `redis`, `minio`, `rabbitmq`.
+> Every container has a healthcheck, and the nine service containers restart by themselves when
 > their process exits (`restart: unless-stopped`).
 
 ---
@@ -126,6 +127,8 @@ an unreachable service **503**.
 | `/api/face-analysis/*` (analyze, history) | face-processing-service | logged in |
 | `POST /api/recommendations` | recommendation-service | public (personalized when logged in) |
 | `GET /api/recommendations/for-you` | recommendation-service | logged in |
+| `/api/chat/messages`, `/api/chat/conversations/latest` | chat-service | logged in |
+| `/api/admin/chat/usage`, `/api/admin/chat/usage/users` | chat-service | `order:manage` |
 | `/api/admin/ai/*`, `/api/admin/analytics/*` | face-processing-service / recommendation-service | `order:manage` |
 | `POST /api/events` | RabbitMQ `behavior-events` | public (events of anonymous users are dropped) |
 
@@ -436,7 +439,10 @@ model's feature schema does not match. See `ml/README.md`.
 ```bash
 # 1. Provide environment values (run from the repo root)
 cp infra/.env.example infra/.env
-for s in api-gateway user-service product-service order-service payment-service face-processing-service recommendation-service web; do cp $s/.env.example $s/.env; done
+for s in api-gateway user-service product-service order-service payment-service face-processing-service recommendation-service chat-service web; do cp $s/.env.example $s/.env; done
+
+# Optional: AI assistant. Create a free key at https://aistudio.google.com/apikey (no billing)
+# and put it in chat-service/.env as GEMINI_API_KEY. Without it the chat answers 503.
 
 # 2. Bring the whole system up
 cd infra
@@ -473,6 +479,8 @@ The backend services are not published on the host; reach them through the gatew
 > own schema on every start: Flyway (`user-service`, `order-service`), TypeORM migrations from
 > `entrypoint.sh` (`product-service`, `payment-service`) and Alembic from `entrypoint.sh`
 > (`face-processing-service`, `recommendation-service`).
+>
+> `chat-service` (Alembic) also creates its own `chat_db` when an older volume does not have it.
 >
 > **Seed data** is the one manual step (step 3). It loads `infra/seed/products.json` —
 > 60 products, 8 brands, 5 categories, each product with a try-on PNG — and is safe to run

@@ -26,6 +26,7 @@ export const ADMIN_PAGES: AdminPage[] = [
   { label: "Cài đặt", href: "/admin/settings", permissions: ["saga-settings:manage"] },
   { label: "Model AI", href: "/admin/ai-models", permissions: ["order:manage"] },
   { label: "Hành vi người dùng", href: "/admin/analytics", permissions: ["order:manage"] },
+  { label: "Trợ lý AI", href: "/admin/chat-usage", permissions: ["order:manage"] },
   { label: "Thương hiệu", href: "/admin/brands", permissions: ["catalog:manage"] },
   { label: "Danh mục", href: "/admin/categories", permissions: ["catalog:manage"] },
 ];

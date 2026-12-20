@@ -1,7 +1,7 @@
 name: CI
 
 # Lint + build + test (+ Docker image build, no push) for the services with real code:
-# api-gateway, product-service, web, face-processing-service, recommendation-service,
+# api-gateway, product-service, web, face-processing-service, recommendation-service, chat-service,
 # order-service, and now payment-service. user-service is the other dev's and still excluded
 # (no CI job yet).
 #
@@ -27,6 +27,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       face-processing-service: ${{ steps.filter.outputs.face-processing-service }}
       recommendation-service: ${{ steps.filter.outputs.recommendation-service }}
+      chat-service: ${{ steps.filter.outputs.chat-service }}
       order-service: ${{ steps.filter.outputs.order-service }}
       payment-service: ${{ steps.filter.outputs.payment-service }}
     steps:
@@ -45,6 +46,8 @@ jobs:
               - 'face-processing-service/**'
             recommendation-service:
               - 'recommendation-service/**'
+            chat-service:
+              - 'chat-service/**'
             order-service:
               - 'order-service/**'
             payment-service:
@@ -247,6 +250,33 @@ jobs:
           context: recommendation-service
           push: false
           tags: smart-eyewear/recommendation-service:ci
+
+  chat-service:
+    name: chat-service
+    needs: changes
+    if: needs.changes.outputs.chat-service == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: chat-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: chat-service/requirements.txt
+
+      - run: pip install -r requirements.txt
+      - run: pytest
+
+      - name: Build Docker image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: chat-service
+          push: false
+          tags: smart-eyewear/chat-service:ci
 
   order-service:
     name: order-service

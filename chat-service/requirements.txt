@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+httpx
+pydantic-settings
+sqlalchemy[asyncio]>=2.0
+asyncpg
+alembic
+pytest
+# IANA time zones (python:slim and Windows ship none).
+tzdata

@@ -264,6 +264,25 @@ services:
       retries: 5
       start_period: 15s
 
+  # AI glasses assistant (Gemini API). Reads only product-service; reached only through
+  # api-gateway. Without GEMINI_API_KEY it starts, but every question answers 503.
+  chat-service:
+    build: ../chat-service
+    env_file: ../chat-service/.env
+    restart: unless-stopped
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      product-service:
+        condition: service_started
+    healthcheck:
+      # No curl in the slim Python image.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   web:
     build:
       context: ../web

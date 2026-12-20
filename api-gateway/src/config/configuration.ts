@@ -13,6 +13,7 @@ export interface AppConfig {
   orderServiceUrl: string;
   faceProcessingServiceUrl: string;
   recommendationServiceUrl: string;
+  chatServiceUrl: string;
   /** AMQP URL of the broker that receives behavior events (`behavior-events` exchange). */
   rabbitmqUrl: string;
   /** Max events accepted in one `POST /api/events` batch. */
@@ -31,6 +32,8 @@ export interface AppConfig {
   rateLimitFaceAnalyze: number;
   /** `@RateLimitTier('events')`: `POST /api/events`. */
   rateLimitEvents: number;
+  /** `@RateLimitTier('chat')`: `POST /api/chat/messages`. */
+  rateLimitChat: number;
 }
 
 /** Env value as a finite positive integer, else `fallback` (a NaN limit would break the throttler). */
@@ -54,6 +57,7 @@ export default (): { app: AppConfig } => ({
       process.env.FACE_PROCESSING_SERVICE_URL ?? 'http://face-processing-service:8000',
     recommendationServiceUrl:
       process.env.RECOMMENDATION_SERVICE_URL ?? 'http://recommendation-service:8000',
+    chatServiceUrl: process.env.CHAT_SERVICE_URL ?? 'http://chat-service:8000',
     rabbitmqUrl: process.env.RABBITMQ_URL ?? 'amqp://guest:guest@rabbitmq:5672',
     eventsMaxBatch: parseInt(process.env.EVENTS_MAX_BATCH ?? '20', 10),
     redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
@@ -63,5 +67,6 @@ export default (): { app: AppConfig } => ({
     rateLimitAuth: positiveInt(process.env.RATE_LIMIT_AUTH, 5),
     rateLimitFaceAnalyze: positiveInt(process.env.RATE_LIMIT_FACE_ANALYZE, 10),
     rateLimitEvents: positiveInt(process.env.RATE_LIMIT_EVENTS, 60),
+    rateLimitChat: positiveInt(process.env.RATE_LIMIT_CHAT, 10),
   },
 });

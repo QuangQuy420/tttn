@@ -11,6 +11,14 @@ import {
     removeAccessToken,
 } from "@/lib/auth/session";
 
+const NAV_LINKS = [
+    { href: "/", label: "Sản phẩm" },
+    { href: "/face-analysis", label: "Phân tích khuôn mặt" },
+    { href: "/try-on", label: "Thử Kính" },
+    { href: "/wishlist", label: "Yêu thích" },
+    { href: "/about", label: "Về chúng tôi" },
+];
+
 // "/" only matches the exact catalog root; every other tab also covers its sub-routes
 // (e.g. "/admin/orders" should still highlight "Quản trị").
 function isNavLinkActive(pathname: string, href: string): boolean {
@@ -22,6 +30,7 @@ export function Header() {
     const router = useRouter();
     const pathname = usePathname();
     const menuRef = useRef<HTMLDivElement>(null);
+    const navRef = useRef<HTMLElement>(null);
 
     // Starts false to match the server-rendered markup (no `window` there), then syncs the
     // real value in the effect below — reading localStorage during the initializer instead
@@ -94,6 +103,15 @@ export function Header() {
         };
     }, []);
 
+    // On a phone the tabs scroll sideways: bring the current one into view.
+    useEffect(() => {
+        const nav = navRef.current;
+        const active = nav?.querySelector<HTMLElement>("[aria-current=page]");
+        if (!nav || !active) return;
+        const offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+        nav.scrollLeft += offset - (nav.clientWidth - active.offsetWidth) / 2;
+    }, [pathname]);
+
     function handleLogout() {
         removeAccessToken();
         setAuthenticated(false);
@@ -110,38 +128,20 @@ export function Header() {
                 SMART EYEWEAR
             </Link>
 
-            <nav className="site-nav" aria-label="Điều hướng chính">
-                <Link
-                    href="/"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/") ? "page" : undefined}
-                >
-                    Sản phẩm
-                </Link>
-
-                <Link
-                    href="/face-analysis"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/face-analysis") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/face-analysis") ? "page" : undefined}
-                >
-                    Phân tích khuôn mặt
-                </Link>
-
-                <Link
-                    href="/try-on"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/try-on") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/try-on") ? "page" : undefined}
-                >
-                    Thử Kính
-                </Link>
-
-                <Link
-                    href="/wishlist"
-                    className={`site-nav__link${isNavLinkActive(pathname, "/wishlist") ? " site-nav__link--active" : ""}`}
-                    aria-current={isNavLinkActive(pathname, "/wishlist") ? "page" : undefined}
-                >
-                    Yêu thích
-                </Link>
+            <nav ref={navRef} className="site-nav" aria-label="Điều hướng chính">
+                {NAV_LINKS.map(({ href, label }) => {
+                    const active = isNavLinkActive(pathname, href);
+                    return (
+                        <Link
+                            key={href}
+                            href={href}
+                            className={`site-nav__link${active ? " site-nav__link--active" : ""}`}
+                            aria-current={active ? "page" : undefined}
+                        >
+                            {label}
+                        </Link>
+                    );
+                })}
 
                 {authenticated && adminHref && (
                     <Link

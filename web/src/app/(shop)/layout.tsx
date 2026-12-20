@@ -1,8 +1,9 @@
+import { ChatWidget } from "@/components/chat/ChatWidget";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 
 // Public storefront shell: wraps every (shop) route (catalog, product detail, login, register)
-// with the site Header/Footer. The (admin) route group has its own layout instead (dark sidebar,
+// with the site Header/Footer and the AI assistant. The (admin) route group has its own layout instead (dark sidebar,
 // no site Header/Footer) — see src/app/(admin)/admin/layout.tsx.
 export default function ShopLayout({
   children,
@@ -14,6 +15,7 @@ export default function ShopLayout({
       <Header />
       <main>{children}</main>
       <Footer />
+      <ChatWidget />
     </>
   );
 }

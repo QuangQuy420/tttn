@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { usePathname, useRouter } from "next/navigation";
 import { Header } from "./Header";
 
@@ -35,6 +35,21 @@ describe("Header", () => {
       "/face-analysis",
     );
     expect(screen.getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
+  });
+
+  it("shows the shop tabs in order and marks the current one", () => {
+    mockedUsePathname.mockReturnValue("/about");
+    render(<Header />);
+
+    const tabs = within(screen.getByRole("navigation")).getAllByRole("link");
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([
+      ["Sản phẩm", "/"],
+      ["Phân tích khuôn mặt", "/face-analysis"],
+      ["Thử Kính", "/try-on"],
+      ["Yêu thích", "/wishlist"],
+      ["Về chúng tôi", "/about"],
+    ]);
+    expect(screen.getByRole("link", { current: "page" })).toHaveTextContent("Về chúng tôi");
   });
 
   it("links the cart icon to the cart page", () => {

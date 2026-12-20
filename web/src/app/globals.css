@@ -33,8 +33,7 @@ a:hover {
   color: var(--color-accent-dark);
 }
 
-.site-header,
-.site-footer {
+.site-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -52,25 +51,151 @@ a:hover {
 }
 
 .site-footer {
-  flex-direction: column;
-  gap: 0.5rem;
   border-top: 1px solid var(--color-border);
-  border-bottom: none;
-  justify-content: center;
-  text-align: center;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
+}
+
+.site-footer__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 3rem clamp(2rem, 6vw, 6rem);
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 4rem 1.5rem 0;
+}
+
+.site-footer__tagline {
+  max-width: 34ch;
+  margin: 1rem 0 1.75rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
 }
 
 .site-footer__trust {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.6rem;
+  max-width: 46ch;
   font-size: 0.85rem;
+  line-height: 1.55;
 }
 
-.site-footer__copyright {
-  font-size: 0.75rem;
+.site-footer__trust svg {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--color-accent-dark);
+}
+
+.site-footer__trust p,
+.site-footer__bottom p {
   margin: 0;
+}
+
+.site-footer__columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+.site-footer__heading {
+  margin: 0.45rem 0 1.5rem;
+  font-size: 0.78rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #75664f;
+}
+
+.site-footer__links {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer__links button {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.site-footer__links a,
+.site-footer__links button,
+.site-footer__auth a {
+  display: inline-block;
+  padding: 0.3rem 0;
+  color: var(--color-text-secondary);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.site-footer__links a:hover,
+.site-footer__links button:hover,
+.site-footer__auth a:hover {
+  color: var(--color-accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.site-footer__bottom {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+.site-footer__auth {
+  display: flex;
+  gap: 1.75rem;
+  white-space: nowrap;
+}
+
+.site-footer__auth .site-footer__register {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* The shop's product photos (white background) multiplied onto a warm ground that fades up into
+   the page colour. */
+.site-footer__scene {
+  height: clamp(190px, 26vw, 400px);
+  background:
+    url("/footer/frames.webp") center bottom / cover no-repeat,
+    linear-gradient(to bottom, var(--color-bg), #ecdcc6 55%, #d9b891);
+  background-blend-mode: multiply;
+}
+
+@media (max-width: 760px) {
+  .site-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 3rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .site-footer__columns {
+    gap: 1rem;
+  }
+
+  .site-footer__heading {
+    font-size: 0.7rem;
+    letter-spacing: 0.04em;
+  }
+
+  .site-footer__links a,
+  .site-footer__links button {
+    font-size: 0.86rem;
+    line-height: 1.35;
+  }
+
+  .site-footer__bottom {
+    font-size: 0.8rem;
+  }
 }
 
 .site-logo {
@@ -2083,7 +2208,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(1rem, 2.4vw, 2rem);
+  gap: clamp(1rem, 1.6vw, 2rem);
 }
 
 .site-nav__link {
@@ -2101,6 +2226,7 @@ main {
   text-decoration: none;
   cursor: pointer;
   transition: color 0.2s ease;
+  white-space: nowrap;
 }
 
 .site-nav__link::after {
@@ -2577,7 +2703,8 @@ main {
 
 /* Responsive storefront header and profile */
 
-@media (max-width: 900px) {
+/* Below this the tabs no longer fit beside the logo and the account menu. */
+@media (max-width: 1279px) {
   .site-header {
     grid-template-columns: 1fr auto;
   }
@@ -4928,6 +5055,11 @@ main {
   grid-template-columns: 32px 56px minmax(0, 1fr) 90px;
 }
 
+.admin-table__row--chat-usage {
+  grid-template-columns: 1.3fr repeat(5, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Admin charts (plan 2026-09-29-15, T12) — plain SVG/CSS, no chart library. Series colors are
    fixed per event type (VIEW, TRY_ON, LIKE, ADD_TO_CART, PURCHASE → 1..5) and were checked for
    color-blind separation; the legend carries the label + total so color is never the only cue. */
@@ -5078,4 +5210,331 @@ main {
     grid-template-columns: 70px minmax(0, 1fr) auto;
     gap: 0.5rem;
   }
+}
+
+/* AI glasses assistant (storefront, bottom right). */
+.chat-widget {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.75rem;
+  /* The empty space around the panel must not block clicks on the page. */
+  pointer-events: none;
+}
+
+.chat-widget > * {
+  pointer-events: auto;
+}
+
+.chat-widget__toggle {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.85rem 1.25rem;
+  background: var(--color-text);
+  color: var(--color-surface);
+  font: 600 0.9rem var(--font-body);
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(43, 36, 32, 0.25);
+}
+
+.chat-widget__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 2.5rem));
+  height: min(560px, calc(100dvh - 7rem));
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(43, 36, 32, 0.22);
+  overflow: hidden;
+}
+
+.chat-widget__header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.chat-widget__title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+}
+
+.chat-widget__header-button {
+  border: 0;
+  background: none;
+  padding: 0.35rem 0.5rem;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chat-widget__log {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.chat-widget__signed-out {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+}
+
+.chat-widget__welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.chat-widget__welcome p {
+  margin: 0 0 0.25rem;
+}
+
+.chat-widget__suggestion {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chat-widget__suggestion:hover {
+  border-color: var(--color-accent);
+}
+
+.chat-widget__bubble {
+  max-width: 88%;
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-widget__bubble--user {
+  align-self: flex-end;
+  background: var(--color-text);
+  color: var(--color-surface);
+}
+
+.chat-widget__bubble--assistant {
+  align-self: flex-start;
+  background: var(--color-bg);
+}
+
+.chat-widget__hint,
+.chat-widget__notice {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+}
+
+.chat-widget__notice {
+  padding: 0 1rem 0.75rem;
+}
+
+.chat-widget__warning {
+  margin: 0 0.85rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: rgba(163, 48, 31, 0.08);
+  font-size: 0.85rem;
+  color: #a3301f;
+}
+
+.chat-widget__error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #a3301f;
+}
+
+.chat-widget__product {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  color: inherit;
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.chat-widget__product:hover {
+  border-color: var(--color-accent);
+  color: inherit;
+}
+
+.chat-widget__thumb {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: var(--color-bg);
+  object-fit: contain;
+}
+
+.chat-widget__product-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-widget__product-name {
+  font-weight: 600;
+}
+
+.chat-widget__product-meta {
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}
+
+.chat-widget__form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.chat-widget__input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: inherit;
+  /* 16px: iOS zooms the page when a smaller input gets focus. */
+  font: 1rem var(--font-body);
+}
+
+.chat-widget__send {
+  padding: 0.5rem 1rem;
+}
+
+/* Text pages linked from the footer. */
+.info-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 5rem;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+
+.info-page h1 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  line-height: 1.2;
+  color: var(--color-text);
+}
+
+.info-page h2 {
+  margin: 2.5rem 0 0.75rem;
+  font-family: var(--font-heading);
+  font-size: 1.35rem;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.info-page__intro {
+  margin: 0 0 2.5rem;
+  font-size: 1.1rem;
+}
+
+.info-page ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.info-page li::marker {
+  color: var(--color-accent-dark);
+}
+
+.info-page a {
+  color: var(--color-accent-dark);
+  text-underline-offset: 0.2em;
+}
+
+.info-page__steps {
+  display: grid;
+  gap: 2.25rem;
+  margin: 0;
+  padding-left: 2rem;
+}
+
+.info-page__steps > li::marker {
+  font-family: var(--font-heading);
+  font-size: 1.35rem;
+}
+
+.info-page__steps h2 {
+  margin: 0 0 0.4rem;
+}
+
+.info-page__steps p {
+  margin: 0 0 0.5rem;
+}
+
+.info-page__faq details {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.info-page__faq summary {
+  padding: 1.1rem 0;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.info-page__faq p,
+.info-page__faq ul {
+  margin: 0 0 1.25rem;
+}
+
+.info-page__story {
+  max-width: 62ch;
+  margin: 2rem 0;
+  font-size: 1.08rem;
+  line-height: 1.8;
+}
+
+.info-page__story p {
+  margin: 0 0 1.2rem;
+}
+
+.info-page .info-page__closing {
+  margin: 2.5rem 0 1.5rem;
+  font-family: var(--font-heading);
+  font-size: 1.45rem;
+  line-height: 1.5;
+  color: var(--color-text);
 }

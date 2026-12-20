@@ -24,6 +24,7 @@ import { RecommendationsModule } from './routes/recommendations.module';
 import { EngagementModule } from './routes/engagement.module';
 import { EventsModule } from './routes/events.module';
 import { AdminAnalyticsModule } from './routes/admin-analytics.module';
+import { ChatModule } from './routes/chat.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { AdminAnalyticsModule } from './routes/admin-analytics.module';
                   auth: app.rateLimitAuth,
                   faceAnalyze: app.rateLimitFaceAnalyze,
                   events: app.rateLimitEvents,
+                  chat: app.rateLimitChat,
                 };
                 return {
                   throttlers: [
@@ -70,6 +72,7 @@ import { AdminAnalyticsModule } from './routes/admin-analytics.module';
             EngagementModule,
             EventsModule,
             AdminAnalyticsModule,
+            ChatModule,
   ],
   controllers: [HealthController],
   providers: [

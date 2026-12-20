@@ -30,7 +30,7 @@ Then set two secrets by hand (see the warning in the root [`README.md`](../READM
 
 ```bash
 cd infra
-docker compose up -d --build --wait                      # builds 8 images, starts 13 containers
+docker compose up -d --build --wait                      # builds 9 images, starts 14 containers
 docker compose exec product-service node dist/seed.js   # once: 60 products, 8 brands, 5 categories
 ```
 
