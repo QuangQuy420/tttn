@@ -4,7 +4,10 @@ import { AppModule } from './app.module';
 import { AppConfig } from './config/configuration';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    // The SePay webhook is signed over its raw bytes, so they must be forwarded unchanged.
+    rawBody: true,
+  });
 
   const configService = app.get(ConfigService);
   const { port, corsOrigin } = configService.get<AppConfig>('app')!;

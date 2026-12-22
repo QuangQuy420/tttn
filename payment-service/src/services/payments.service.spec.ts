@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { SepayConfig } from '../config/sepay-config';
 import { PaymentsService } from './payments.service';
 import { IPaymentRepository } from '../repositories/payment.repository';
 import { IOrderSagaEventPublisher } from '../repositories/order-saga-event-publisher.repository';
@@ -20,6 +21,7 @@ function buildPayment(overrides: Partial<Payment> = {}): Payment {
     paymentMethod: 'CARD',
     status: PaymentStatus.PAID,
     transactionCode: 'TXN-1',
+    paymentCode: null,
     failureReason: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -38,7 +40,11 @@ describe('PaymentsService', () => {
       findByOrderId: jest.fn().mockResolvedValue(null),
       createPaid: jest.fn(),
       createFailed: jest.fn(),
-      markRefunded: jest.fn().mockResolvedValue(true),
+      changeStatus: jest.fn().mockResolvedValue(true),
+      createPending: jest.fn(),
+      isPaymentCodeTaken: jest.fn().mockResolvedValue(false),
+      getReceivedAmount: jest.fn().mockResolvedValue(0),
+      applyTransfer: jest.fn(),
     };
     sagaPublisher = {
       publishPaymentCompleted: jest.fn().mockResolvedValue(undefined),
@@ -55,6 +61,7 @@ describe('PaymentsService', () => {
       paymentRepository,
       sagaPublisher,
       configService as unknown as ConfigService,
+      new SepayConfig(configService as unknown as ConfigService),
     );
   });
 
@@ -216,7 +223,11 @@ describe('PaymentsService', () => {
 
       await service.refundPayment('order-6', 'Đơn hàng đã bị huỷ');
 
-      expect(paymentRepository.markRefunded).toHaveBeenCalledWith('order-6');
+      expect(paymentRepository.changeStatus).toHaveBeenCalledWith(
+        'order-6',
+        PaymentStatus.PAID,
+        PaymentStatus.REFUNDED,
+      );
       expect(sagaPublisher.publishPaymentRefunded).toHaveBeenCalledTimes(1);
       expect(sagaPublisher.publishPaymentRefunded).toHaveBeenCalledWith(
         'order-6',
@@ -237,7 +248,7 @@ describe('PaymentsService', () => {
 
       await service.refundPayment('order-7');
 
-      expect(paymentRepository.markRefunded).not.toHaveBeenCalled();
+      expect(paymentRepository.changeStatus).not.toHaveBeenCalled();
       expect(sagaPublisher.publishPaymentRefunded).toHaveBeenCalledTimes(1);
       expect(sagaPublisher.publishPaymentRefunded).toHaveBeenCalledWith(
         'order-7',
@@ -250,7 +261,7 @@ describe('PaymentsService', () => {
 
       await service.refundPayment('order-missing');
 
-      expect(paymentRepository.markRefunded).not.toHaveBeenCalled();
+      expect(paymentRepository.changeStatus).not.toHaveBeenCalled();
       expect(sagaPublisher.publishPaymentRefunded).not.toHaveBeenCalled();
       expect(sagaPublisher.publishPaymentCompleted).not.toHaveBeenCalled();
       expect(sagaPublisher.publishPaymentFailed).not.toHaveBeenCalled();

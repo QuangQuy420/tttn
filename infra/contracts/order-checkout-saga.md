@@ -110,8 +110,9 @@ is fanned out to the separate order-service and product-service queues.
   `order-service/src/main/java/com/tttn/orderservice/dto/request/CreatePaymentRequest.java`)
   already carries: `orderId`, `userId`, `orderCode`, `amount` (decimal, total order amount),
   `paymentMethod` (string — still a generic, free-form field on the wire, not a closed enum).
-- `payment-service` currently only accepts `"CARD"` as `paymentMethod` — this is the storefront's
-  only offered payment method (`web`'s checkout picker offers no other option). Any other value
+- `payment-service` accepts `"CARD"` (mock, answered at once) and `"SEPAY"` (bank transfer: **no
+  reply until the customer's money arrives**; order-service cancels the order after its
+  `payment_deadline` + 2 minutes, and a repeated request while waiting is ignored). Any other value
   (including the retired `"COD"`/`"BANK_TRANSFER"`) is treated as an unsupported method and fails
   immediately with a Vietnamese reason naming it.
 
@@ -171,7 +172,9 @@ is fanned out to the separate order-service and product-service queues.
 - Sent when a `CONFIRMED` order is cancelled (customer or admin: the order becomes `CANCELLED`,
   `paymentStatus` stays `PAID` until the reply), or on a late payment (see `payment.completed`).
 - `reason`: human-readable, **in Vietnamese**; payment-service only logs it.
-- payment-service: `PAID` → `REFUNDED`, then publishes `payment.refunded`. An already `REFUNDED`
+- payment-service: `PAID` → `REFUNDED`, then publishes `payment.refunded`. A `SEPAY` payment goes
+  to `REFUND_PENDING` instead and is answered only once an admin confirms the money was sent back.
+  An already `REFUNDED`
   payment just re-publishes `payment.refunded`; a `FAILED` or missing payment has nothing to
   refund — logged and acked, no reply.
 

@@ -1,9 +1,9 @@
 # payment-service
 
-**Payment Service.** Mock card-payment provider for local dev, driven by the checkout saga:
-listens for `payment.create.requested` on RabbitMQ, decides success/failure for card
-payments, persists the outcome, and replies over the same event bus so `order-service` can
-finish the order. There is no real bank/card gateway in this project.
+**Payment Service.** The payment step of the checkout saga: listens for
+`payment.create.requested` on RabbitMQ, persists the payment and replies over the same event bus
+so `order-service` can finish the order. `CARD` is a mock (decided at once); `SEPAY` is a real
+bank transfer confirmed by SePay's webhook.
 
 ## Design
 
@@ -13,9 +13,9 @@ message-driven:
 
 - Consumes `payment.create.requested` off the `order-saga-events` topic exchange (see
   `infra/contracts/order-checkout-saga.md`).
-- Decides the outcome for the sole supported `paymentMethod` value `"CARD"`: succeeds if
+- `"CARD"` (mock): succeeds if
   `amount` is at or above `PAYMENT_MIN_CARD_AMOUNT` (default 1,000,000 VND), otherwise fails
-  with a Vietnamese reason naming the minimum. Any other `paymentMethod` value fails
+  with a Vietnamese reason naming the minimum. `"SEPAY"` waits as `PENDING` (see below). Any other `paymentMethod` value fails
   immediately as unsupported.
 - Persists every processed payment (order id, user id, order code, amount, method, outcome,
   transaction code or failure reason) in its own `payment_db`.
@@ -31,14 +31,39 @@ message-driven:
 - Replies go out on a confirm channel as persistent messages; a reply the broker does not
   confirm makes the request nack-with-requeue instead of being acked.
 
-If a real gateway (VNPay/Stripe/etc.) is ever added, `PaymentsService.processPayment`'s
-decision step is the seam to swap out — it's already isolated behind `IPaymentRepository`/
-`IOrderSagaEventPublisher` interfaces, so the swap wouldn't touch the
-consumer/controller/publisher plumbing.
+## SePay bank transfer
+
+1. `payment.create.requested` with `SEPAY` stores a `PENDING` payment with a code (`DH` + 8 digits).
+2. The web shows the QR from `transfer-info`; the customer transfers with the code as content.
+3. SePay calls `POST /api/payments/sepay/webhook` on the gateway. The HMAC signature and its
+   timestamp (5 minutes) are checked over the raw body, then the transfer is stored in
+   `sepay_transactions` (SePay's id is the primary key, so a repeated webhook counts once).
+4. When the transfers received cover the amount: `PAID` + `payment.completed`. Less than that: the
+   payment keeps waiting and the QR asks for the rest.
+5. SePay cannot send money back. A refund becomes `REFUND_PENDING` until an admin presses "Đã hoàn
+   tiền cho khách" on the order page, then `REFUNDED` + `payment.refunded`.
+
+Set the `SEPAY_*` values in `.env` (see `.env.example`). SePay cannot reach `localhost`: in its Test
+mode create a webhook of type "Nhận qua SePay CLI" with HMAC-SHA256, install the CLI
+(`npm install -g sepay-cli`), log in (`sepay login`), then run from the repo root:
+
+```bash
+node infra/scripts/start-sepay.mjs           # the whole shop + the webhook listener
+node infra/scripts/start-sepay.mjs --check   # only report what is missing
+```
+
+Plain `docker compose up -d --build` in `infra/` also works; the script only adds the listener.
+With no `SEPAY_*` values the shop still runs: `CARD` works and a `SEPAY` order is cancelled with a
+clear reason.
+Without SePay: `node scripts/simulate-sepay.mjs <code> <amount>` sends a signed fake webhook.
+Use an empty `payment_db` when moving from Test mode to Live: SePay does not say that transaction
+ids are unique across the two.
 
 ## Responsibilities
 - `GET /payments/:orderId` — payment status/amount/method/transaction-code-or-reason for a
   given order (internal/debug use, not routed through `api-gateway`).
+- `POST /payments/sepay/webhook`, `GET /payments/:orderId/users/:userId/transfer-info`,
+  `POST /payments/:orderId/confirm-refund` — bank transfers, routed by `api-gateway`.
 - `GET /health` — plain, no-auth health check for the Compose healthcheck.
 - No `POST /payments` — checkout no longer calls payment-service synchronously; there is
   nothing left to call it over REST for.
@@ -54,7 +79,7 @@ src/
 ```
 
 ## Data
-- Postgres database `payment_db`, table `payments`. See [`.env.example`](.env.example).
+- Postgres database `payment_db`, tables `payments` and `sepay_transactions`. See [`.env.example`](.env.example).
 - Migrations are TypeORM-CLI-generated (the one exception is the hand-written enum value
   addition in `RefundStatusAndWidenAmount`, which `migration:generate` handles poorly):
   ```bash
@@ -68,8 +93,7 @@ src/
   `payment.completed`/`payment.failed`/`payment.refunded`, all on
   the `order-saga-events` topic exchange — see `infra/contracts/order-checkout-saga.md` for
   the exact payload shapes and delivery guarantees.
-- `GET /payments/:orderId` is internal/debug only, not routed through `api-gateway` — no
-  direct end-user-facing API surface today.
+- `GET /payments/:orderId` is internal/debug only, not routed through `api-gateway`.
 
 ## Commands
 ```bash

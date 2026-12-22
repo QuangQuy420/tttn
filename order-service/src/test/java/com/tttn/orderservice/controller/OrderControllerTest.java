@@ -513,6 +513,7 @@ class OrderControllerTest {
                 paymentId,
                 "VNPAY",
                 paymentStatus,
+                null,
                 "Nguyễn Văn A",
                 "0901234567",
                 "123 Nguyễn Trãi, Quận 1, TP.HCM",

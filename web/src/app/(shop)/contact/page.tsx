@@ -48,7 +48,7 @@ const FAQ_ITEMS = [
   {
     id: "faq-thanh-toan",
     question: "Cửa hàng hỗ trợ những phương thức thanh toán nào?",
-    answer: `Hiện tại cửa hàng nhận thanh toán qua thẻ (${siteInfo.paymentMethods.join(", ")}).`,
+    answer: `Hiện tại cửa hàng nhận thanh toán qua thẻ (${siteInfo.paymentMethods.join(", ")}) hoặc chuyển khoản ngân hàng bằng mã QR.`,
   },
 ];
 

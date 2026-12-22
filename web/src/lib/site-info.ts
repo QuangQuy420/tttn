@@ -25,6 +25,6 @@ export const siteInfo = {
     { label: "TikTok", href: "https://tiktok.com" },
     { label: "YouTube", href: "https://youtube.com" },
   ] satisfies SocialLink[],
-  // Card brands only — card is the one payment method checkout supports (CheckoutPage.tsx).
+  // Card brands only — checkout also offers bank transfer (PAYMENT_METHOD_LABELS_VI).
   paymentMethods: ["Visa", "Mastercard", "JCB"],
 } as const;

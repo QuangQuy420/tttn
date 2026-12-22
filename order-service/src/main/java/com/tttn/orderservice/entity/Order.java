@@ -62,6 +62,11 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 30)
     private PaymentStatus paymentStatus;
+
+    // Only for bank transfers (SEPAY): how long the order waits for the customer's money.
+    @Column(name = "payment_deadline")
+    private LocalDateTime paymentDeadline;
+
     @Column(name = "receiver_name", nullable = false, length = 150)
     private String receiverName;
 

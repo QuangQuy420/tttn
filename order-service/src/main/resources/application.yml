@@ -82,6 +82,9 @@ cart:
   expiration-days: ${CART_EXPIRATION_DAYS:7}
 
 app:
+  payment:
+    # How long a bank-transfer (SEPAY) order holds its stock while waiting for the money.
+    transfer-timeout-minutes: ${PAYMENT_TRANSFER_TIMEOUT_MINUTES:15}
   saga:
     delivery-limit: ${SAGA_QUEUE_DELIVERY_LIMIT:10}
     chaos-mode: ${SAGA_CHAOS_MODE:NONE}

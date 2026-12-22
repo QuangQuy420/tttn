@@ -11,6 +11,7 @@ export interface AppConfig {
   userServiceUrl: string;
   productServiceUrl: string;
   orderServiceUrl: string;
+  paymentServiceUrl: string;
   faceProcessingServiceUrl: string;
   recommendationServiceUrl: string;
   /** AMQP URL of the broker that receives behavior events (`behavior-events` exchange). */
@@ -52,6 +53,7 @@ export default (): { app: AppConfig } => ({
         process.env.USER_SERVICE_URL ?? 'http://localhost:8081',
     productServiceUrl: process.env.PRODUCT_SERVICE_URL ?? 'http://product-service:3002',
     orderServiceUrl: process.env.ORDER_SERVICE_URL ?? 'http://order-service:3003',
+    paymentServiceUrl: process.env.PAYMENT_SERVICE_URL ?? 'http://payment-service:3004',
     faceProcessingServiceUrl:
       process.env.FACE_PROCESSING_SERVICE_URL ?? 'http://face-processing-service:8000',
     recommendationServiceUrl:

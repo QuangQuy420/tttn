@@ -51,6 +51,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderSagaEventListener {
 
+    // The one payment method that waits for the customer (payment-service's SEPAY).
+    private static final String BANK_TRANSFER_METHOD = "SEPAY";
+
     private final OrderRepository orderRepository;
     private final OrderSagaEventPublisher orderSagaEventPublisher;
     private final CartService cartService;
@@ -59,6 +62,9 @@ public class OrderSagaEventListener {
 
     @Value("${app.saga.chaos-mode}")
     private SagaChaosMode chaosMode;
+
+    @Value("${app.payment.transfer-timeout-minutes}")
+    private long transferTimeoutMinutes;
 
     @RabbitListener(queues = RabbitMqConfig.ORDER_SERVICE_QUEUE)
     @Transactional
@@ -115,6 +121,12 @@ public class OrderSagaEventListener {
             // inheriting the attempts spent while waiting for the stock reply.
             order.setReconciliationAttempts(0);
             order.setLastReconciliationAttemptAt(null);
+
+            if (BANK_TRANSFER_METHOD.equals(order.getPaymentMethod())) {
+                order.setPaymentDeadline(
+                        LocalDateTime.now().plusMinutes(transferTimeoutMinutes)
+                );
+            }
 
             order.addStatusHistory(
                     OrderStatusHistory.builder()

@@ -60,3 +60,12 @@ export function updateOrderStatusAdmin(
     body: JSON.stringify(note ? { status, note } : { status }),
   });
 }
+
+// Bank transfers cannot be refunded automatically: the admin sends the money back by hand, then
+// confirms it here. The order turns REFUNDED a moment later (through the saga).
+export function confirmOrderRefund(token: string, id: string): Promise<unknown> {
+  return apiFetchData<unknown>(`/admin/orders/${encodeURIComponent(id)}/confirm-refund`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+}

@@ -1,5 +1,6 @@
 import { DataSourceOptions } from 'typeorm';
 import { Payment } from '../db/entities/payment.entity';
+import { SepayTransaction } from '../db/entities/sepay-transaction.entity';
 
 /**
  * Single source of truth for TypeORM connection options.
@@ -19,7 +20,7 @@ export function buildTypeOrmOptions(
   return {
     type: 'postgres',
     url,
-    entities: [Payment],
+    entities: [Payment, SepayTransaction],
     migrations: [__dirname + '/../db/migrations/*{.ts,.js}'],
     synchronize: false,
     migrationsRun: false,

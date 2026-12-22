@@ -89,7 +89,7 @@ register / login
 | **`user-service`** | Spring Boot 3 (Java) + Maven | Register / login, JWT, forgot / reset / change password, roles & permissions (RBAC), profile, address book |
 | **`product-service`** | NestJS + TypeScript + TypeORM | Products, brands, categories, variants + stock, images (MinIO, incl. the try-on PNG), wishlist, reviews; stock reservation in the checkout saga |
 | **`order-service`** | Spring Boot 4 (Java) + Maven | Cart (Redis), checkout, orders, saga orchestration with a transactional outbox, saga logs, reconciliation job |
-| **`payment-service`** | NestJS + TypeScript + TypeORM | Mock payment for the checkout saga; driven only by RabbitMQ (not routed by the gateway) |
+| **`payment-service`** | NestJS + TypeScript + TypeORM | Payment for the checkout saga: mock card, and bank transfer through SePay (webhook routed by the gateway) |
 | **`face-processing-service`** | Python + FastAPI | MediaPipe face landmarks → geometric features → face-shape classifier (calibrated SVM, rule-based fallback); analysis history |
 | **`recommendation-service`** | Python + FastAPI | Hybrid ranking `finalScore = α·preferenceScore + β·faceFitScore`; stores behavior events; behavior analytics |
 | **`web`** | Next.js 16 + React 19 + TypeScript | Storefront, face analysis UI, recommendations, virtual try-on (AR), admin dashboard |
@@ -305,8 +305,10 @@ cancel a CONFIRMED (paid) order → order CANCELLED
   `AWAITING_PAYMENT`, and cancels them (releasing stock) after the configured number of
   attempts. Interval, threshold and attempts are editable at `/admin/settings`.
 - **Saga logs** — every step is recorded per order and shown at `/admin/saga-logs`.
-- **Payment is a mock** — only `CARD` is accepted (the only method the web offers). A payment
-  succeeds when the order total is at least `PAYMENT_MIN_CARD_AMOUNT` (default 1,000,000) and
+- **Payment** — two methods. `SEPAY` is a real bank transfer: the order page shows a QR and the
+  order is confirmed when SePay's webhook reports the money (see `payment-service/README.md`);
+  unpaid orders are cancelled after `PAYMENT_TRANSFER_TIMEOUT_MINUTES` (default 15, plus 2 minutes
+  of grace). `CARD` is a mock: it succeeds when the order total is at least `PAYMENT_MIN_CARD_AMOUNT` (default 1,000,000) and
   fails below it, which makes both saga branches easy to demo.
 
 **Order statuses** — `PENDING → AWAITING_PAYMENT → CONFIRMED → PROCESSING → SHIPPING →

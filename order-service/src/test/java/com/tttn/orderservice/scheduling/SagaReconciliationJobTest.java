@@ -113,6 +113,61 @@ class SagaReconciliationJobTest {
         assertEquals(1, order.getReconciliationAttempts());
     }
 
+    @Test
+    @DisplayName("Đơn chuyển khoản còn hạn → chỉ nhắc lại yêu cầu thanh toán, không tính lần thử, không huỷ")
+    void reconcile_WhenTransferStillInTime_ShouldKeepWaiting() {
+        Order order = transferOrder(LocalDateTime.now().plusMinutes(5));
+
+        job.reconcile();
+
+        assertEquals(OrderStatus.AWAITING_PAYMENT, order.getStatus());
+        assertEquals(MAX_ATTEMPTS, order.getReconciliationAttempts());
+        verify(orderSagaEventPublisher).publishPaymentCreateRequested(
+                order.getId(), null, order.getOrderCode(), null, "SEPAY");
+        verify(orderSagaEventPublisher, never()).publishStockReleaseRequested(any(), any());
+    }
+
+    @Test
+    @DisplayName("Đơn chuyển khoản vừa hết hạn → vẫn chờ thêm thời gian ngân hàng báo tiền")
+    void reconcile_WhenTransferJustExpired_ShouldWaitForGrace() {
+        Order order = transferOrder(LocalDateTime.now().minusMinutes(1));
+
+        job.reconcile();
+
+        assertEquals(OrderStatus.AWAITING_PAYMENT, order.getStatus());
+    }
+
+    @Test
+    @DisplayName("Đơn chuyển khoản quá hạn → huỷ và nhả hàng")
+    void reconcile_WhenTransferExpired_ShouldCancelAndRelease() {
+        Order order = transferOrder(LocalDateTime.now().minusMinutes(3));
+
+        job.reconcile();
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        verify(orderSagaEventPublisher)
+                .publishStockReleaseRequested(order.getId(), order.getItems());
+        verify(orderSagaEventPublisher, never())
+                .publishPaymentCreateRequested(any(), any(), any(), any(), any());
+    }
+
+    private Order transferOrder(LocalDateTime paymentDeadline) {
+        Order order = Order.builder()
+                .id(UUID.randomUUID())
+                .orderCode("ORD-20261222-001")
+                .status(OrderStatus.AWAITING_PAYMENT)
+                .paymentMethod("SEPAY")
+                .paymentDeadline(paymentDeadline)
+                .updatedAt(LocalDateTime.now().minusMinutes(30))
+                // Already at the limit: a normal order would be auto-cancelled.
+                .reconciliationAttempts(MAX_ATTEMPTS)
+                .build();
+        when(orderRepository.findByStatusInAndReconciliationExhaustedFalse(anyList()))
+                .thenReturn(List.of(order));
+        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        return order;
+    }
+
     private Order stuckPendingOrder(int reconciliationAttempts) {
         return Order.builder()
                 .id(UUID.randomUUID())
