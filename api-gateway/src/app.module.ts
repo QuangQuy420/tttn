@@ -17,6 +17,7 @@ import { FaceAnalysisModule } from './routes/face-analysis.module';
 import { HealthController } from './routes/health.controller';
 import { ProductsModule } from './routes/products.module';
 import { OrdersModule } from './routes/orders.module';
+import { PaymentsModule } from './routes/payments.module';
 import { AuthModule } from './routes/auth.module';
 import { UsersModule } from './routes/users.module';
 import { RolesModule } from './routes/roles.module';
@@ -63,6 +64,7 @@ import { AdminAnalyticsModule } from './routes/admin-analytics.module';
             SharedHttpModule,
             ProductsModule,
             OrdersModule,
+            PaymentsModule,
             FaceAnalysisModule,
             AuthModule,
             UsersModule,

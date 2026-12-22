@@ -75,6 +75,7 @@ export {
   checkout,
   getOrderById,
   getOrders,
+  getTransferInfo,
 } from "./orders";
 
 export {
@@ -89,6 +90,7 @@ export { assignRoleToUser, listUsers, removeRoleFromUser } from "./admin-users";
 export type { AdminUser } from "./admin-users";
 
 export {
+  confirmOrderRefund,
   getAdminOrderDetail,
   getAdminOrdersSummary,
   listAdminOrders,

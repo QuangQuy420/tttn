@@ -119,7 +119,7 @@ Before the demo:
 
 Things worth knowing during the demo:
 
-- **Payment is a mock.** An order total of at least 1,000,000 ₫ succeeds (order → "Đã xác nhận");
+- **Card payment is a mock.** An order total of at least 1,000,000 ₫ succeeds (order → "Đã xác nhận");
   a lower total fails (order → "Đã hủy", stock released). This shows both saga branches.
 - **Recommendations.** A new account has no behavior, so "Dành cho bạn" starts from popularity
   plus the face-shape score. To show the XGBoost ranker at work, use one account to open a few

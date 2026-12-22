@@ -9,6 +9,7 @@ import com.tttn.orderservice.entity.OrderItem;
 import com.tttn.orderservice.entity.OrderStatusHistory;
 import org.springframework.stereotype.Component;
 
+import java.time.ZoneId;
 import java.util.List;
 
 @Component
@@ -35,6 +36,11 @@ public class OrderMapper {
                 order.getPaymentId(),
                 order.getPaymentMethod(),
                 order.getPaymentStatus(),
+                order.getPaymentDeadline() == null
+                        ? null
+                        : order.getPaymentDeadline()
+                                .atZone(ZoneId.systemDefault())
+                                .toInstant(),
                 order.getReceiverName(),
                 order.getReceiverPhone(),
                 order.getShippingAddress(),

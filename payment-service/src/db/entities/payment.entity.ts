@@ -57,6 +57,16 @@ export class Payment {
   })
   transactionCode: string | null;
 
+  /** SEPAY only: the code the customer writes in the transfer content, e.g. `DH12345678`. */
+  @Column({
+    name: 'payment_code',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+    unique: true,
+  })
+  paymentCode: string | null;
+
   @Column({ name: 'failure_reason', type: 'text', nullable: true })
   failureReason: string | null;
 

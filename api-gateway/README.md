@@ -8,7 +8,7 @@ permissions, applies rate-limiting and gives every request an `X-Request-Id`.
 
 ## Responsibilities
 - Route incoming `/api/*` traffic to the matching internal service (East-West REST).
-  `payment-service` is internal-only and not routed here.
+  Only the bank-transfer routes of `payment-service` are routed (table below).
 - Central CORS, `/health` (liveness for Docker, never rate-limited).
 - Edge JWT verification, then the caller's id is forwarded to internal services as `X-User-Id`.
 - Rate limit, permissions cache and request id — see the sections below.
@@ -17,6 +17,7 @@ permissions, applies rate-limiting and gives every request an `X-Request-Id`.
 
 | Route | Downstream service | Status |
 |---|---|---|
+| `POST /api/payments/sepay/webhook`, `GET /api/orders/:id/transfer-info`, `POST /api/admin/orders/:id/confirm-refund` | `payment-service` | **Implemented** — the webhook is public and forwarded byte for byte (payment-service checks its HMAC signature); transfer info needs a JWT; the refund needs `order:manage` |
 | `/api/products/*`, `/api/categories/*`, `/api/brands/*` | `product-service` | **Implemented** — public reads are proxied via `HttpService`; the product list and detail (by id / slug) use an optional JWT: `includeAllStatuses` (and `status`, on the list only) is forwarded only when the caller has `product:manage`, stripped otherwise; writes require JWT and the matching permission (cached ≤ 60 s) (`product:manage` or `catalog:manage`); image upload max 5 MB |
 | `/api/wishlist/*`, `/api/products/:id/reviews/*`, `/api/admin/reviews/*` | `product-service` | **Implemented** — review list / summary are public with an optional JWT (`includeAllStatuses` forwarded only for `product:manage`); the user's own wishlist / review need JWT; admin review moderation also needs the matching permission |
 | `/api/auth/*` | `user-service` | **Implemented** — public `register` (201), `login` / `forgot-password` / `reset-password` (200); all four have the strict rate limit |

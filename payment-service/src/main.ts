@@ -4,7 +4,10 @@ import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    // SePay signs the raw request body, so the webhook needs the exact bytes.
+    rawBody: true,
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({

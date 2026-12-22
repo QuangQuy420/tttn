@@ -5,6 +5,7 @@ import type {
   GetOrdersParams,
   Order,
   OrderSummary,
+  TransferInfo,
 } from "@/types/order";
 import type { Paginated } from "@/types/api";
 import { authHeaders } from "./auth-headers";
@@ -50,6 +51,14 @@ export function getOrders(
 
 export function getOrderById(token: string, id: string): Promise<Order> {
   return apiFetchData<Order>(`/orders/${encodeURIComponent(id)}`, {
+    method: "GET",
+    headers: authHeaders(token),
+  });
+}
+
+// 404 until payment-service has created the payment (about a second after checkout).
+export function getTransferInfo(token: string, id: string): Promise<TransferInfo> {
+  return apiFetchData<TransferInfo>(`/orders/${encodeURIComponent(id)}/transfer-info`, {
     method: "GET",
     headers: authHeaders(token),
   });

@@ -22,6 +22,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -68,6 +70,24 @@ class OrderSagaEventListenerRefundTest {
 
         orderId = UUID.randomUUID();
         paymentId = UUID.randomUUID();
+    }
+
+    @Test
+    @DisplayName("stock.reserved: chỉ đơn chuyển khoản (SEPAY) có hạn thanh toán")
+    void handle_StockReserved_ShouldSetDeadlineForBankTransferOnly() {
+        ReflectionTestUtils.setField(listener, "transferTimeoutMinutes", 15L);
+        Order transfer = buildOrder(OrderStatus.PENDING, PaymentStatus.UNPAID);
+        transfer.setPaymentMethod("SEPAY");
+        Order card = buildOrder(OrderStatus.PENDING, PaymentStatus.UNPAID);
+        card.setPaymentMethod("CARD");
+        when(orderRepository.findById(orderId))
+                .thenReturn(Optional.of(transfer), Optional.of(card));
+
+        listener.handle(replyEvent(null), OrderSagaRoutingKeys.STOCK_RESERVED);
+        listener.handle(replyEvent(null), OrderSagaRoutingKeys.STOCK_RESERVED);
+
+        assertTrue(transfer.getPaymentDeadline().isAfter(LocalDateTime.now().plusMinutes(14)));
+        assertNull(card.getPaymentDeadline());
     }
 
     @Test

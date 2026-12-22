@@ -65,6 +65,8 @@ export interface Order {
   paymentId: string | null;
   paymentMethod: string;
   paymentStatus: PaymentStatus;
+  // Bank transfers only (UTC, with Z): the order is cancelled when no money arrives by then.
+  paymentDeadline: string | null;
   receiverName: string;
   receiverPhone: string;
   shippingAddress: string;
@@ -99,6 +101,18 @@ export interface CheckoutResult {
   paymentId: string;
   paymentStatus: PaymentStatus;
   paymentUrl: string | null;
+}
+
+// Mirrors payment-service's TransferInfo: what the customer needs to pay by bank transfer.
+export interface TransferInfo {
+  amount: number;
+  receivedAmount: number;
+  remainingAmount: number;
+  bank: string;
+  accountNumber: string;
+  accountHolder: string | null;
+  transferContent: string;
+  qrUrl: string;
 }
 
 // Mirrors CancelOrderRequest.

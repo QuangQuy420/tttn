@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
-import { ApiError, getAdminOrderDetail, updateOrderStatusAdmin } from "@/lib/api";
+import { ApiError, confirmOrderRefund, getAdminOrderDetail, updateOrderStatusAdmin } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import { getColorSwatch } from "@/lib/format/color";
 import { formatPriceVnd } from "@/lib/format/price";
-import { formatOrderStatusVi, formatPaymentStatusVi } from "@/lib/labels";
+import { formatOrderStatusVi, formatPaymentMethodVi, formatPaymentStatusVi } from "@/lib/labels";
 import type { Order, OrderStatus } from "@/types/order";
 
 interface AdminOrderDetailPageProps {
@@ -38,6 +38,8 @@ const ADMIN_NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   CANCELLED: [],
 };
 
+const REFUND_REFRESH_DELAY_MS = 1500;
+
 function firstNextStatus(status: OrderStatus): OrderStatus | null {
   return ADMIN_NEXT_STATUSES[status][0] ?? null;
 }
@@ -51,6 +53,8 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
   const [statusNote, setStatusNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [isConfirmingRefund, setIsConfirmingRefund] = useState(false);
+  const [refundMessage, setRefundMessage] = useState<string | null>(null);
 
   async function loadOrder() {
     const token = getAccessToken();
@@ -133,6 +137,26 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
     }
   }
 
+  async function handleConfirmRefund() {
+    const token = getAccessToken();
+    if (!token) return;
+    if (!window.confirm("Bạn đã chuyển khoản trả lại tiền cho khách rồi chứ?")) return;
+
+    setIsConfirmingRefund(true);
+    setRefundMessage(null);
+    try {
+      await confirmOrderRefund(token, id);
+      // The order turns REFUNDED through the saga, usually within a second.
+      await new Promise((resolve) => window.setTimeout(resolve, REFUND_REFRESH_DELAY_MS));
+      await loadOrder();
+      setRefundMessage("Đã ghi nhận hoàn tiền.");
+    } catch (err) {
+      setRefundMessage(err instanceof ApiError ? err.message : "Không thể xác nhận hoàn tiền.");
+    } finally {
+      setIsConfirmingRefund(false);
+    }
+  }
+
   if (isLoading) return <LoadingState label="Đang tải đơn hàng..." />;
   if (error) return <ErrorState message={error} />;
   if (!order) return <ErrorState message="Không tìm thấy đơn hàng." />;
@@ -148,6 +172,11 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
       : undefined;
 
   const nextStatusOptions = ADMIN_NEXT_STATUSES[order.status];
+  // Money received by bank transfer for a cancelled order has to be sent back by hand.
+  const needsManualRefund =
+    order.status === "CANCELLED" &&
+    order.paymentStatus === "PAID" &&
+    order.paymentMethod === "SEPAY";
 
   return (
     <article aria-labelledby="admin-order-detail-heading" className="order-detail">
@@ -170,13 +199,32 @@ export function AdminOrderDetailPage({ id }: AdminOrderDetailPageProps) {
         </div>
       )}
 
+      {needsManualRefund && (
+        <div className="order-detail__payment-failed" role="alert">
+          <p className="order-detail__payment-failed-title">Cần hoàn tiền cho khách</p>
+          <p>
+            Khách đã chuyển khoản nhưng đơn đã hủy. Hãy chuyển trả tiền từ tài khoản của cửa hàng,
+            rồi xác nhận tại đây.
+          </p>
+          <button
+            type="button"
+            className="btn btn--primary btn--small"
+            onClick={() => void handleConfirmRefund()}
+            disabled={isConfirmingRefund}
+          >
+            {isConfirmingRefund ? "Đang xác nhận..." : "Đã hoàn tiền cho khách"}
+          </button>
+        </div>
+      )}
+      {refundMessage && <p role="status">{refundMessage}</p>}
+
       <section aria-label="Thông tin giao hàng" className="order-detail__section">
         <h2>Thông tin giao hàng</h2>
         <p>Người nhận: {order.receiverName}</p>
         <p>Số điện thoại: {order.receiverPhone}</p>
         <p>Địa chỉ: {order.shippingAddress}</p>
         {order.note && <p>Ghi chú: {order.note}</p>}
-        <p>Phương thức thanh toán: {order.paymentMethod}</p>
+        <p>Phương thức thanh toán: {formatPaymentMethodVi(order.paymentMethod)}</p>
       </section>
 
       <section aria-label="Sản phẩm trong đơn hàng" className="order-detail__section">

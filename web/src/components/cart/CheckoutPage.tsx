@@ -12,13 +12,17 @@ import { dispatchCartChange, useCart } from "@/hooks/useCart";
 import { ApiError, checkout, refreshCart } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import { formatPriceVnd } from "@/lib/format/price";
+import { PAYMENT_METHOD_LABELS_VI } from "@/lib/labels";
 import { randomUuid } from "@/lib/uuid";
 import type { CartRefreshResult } from "@/types/cart";
 import type { CheckoutPayload } from "@/types/order";
 
 // CheckoutRequest.paymentMethod (order-service) is a free-form @NotBlank String, not an enum —
-// so any non-empty string works. This is the only payment method payment-service supports.
-const PAYMENT_METHODS = [{ value: "CARD", label: "Thanh toán qua thẻ" }];
+// so any non-empty string works; these are the ones payment-service supports.
+const PAYMENT_METHODS = Object.entries(PAYMENT_METHOD_LABELS_VI).map(([value, label]) => ({
+  value,
+  label,
+}));
 
 const CART_CHANGED_MESSAGE = "Giỏ hàng đã thay đổi, vui lòng kiểm tra lại";
 const ADDRESS_FORM_OPEN_MESSAGE = "Vui lòng lưu hoặc hủy địa chỉ đang nhập trước khi đặt hàng.";

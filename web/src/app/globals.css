@@ -3937,6 +3937,25 @@ main {
   padding: 0.55rem 1rem;
 }
 
+.transfer-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.transfer-panel__qr {
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.order-detail__section .transfer-panel__qr-missing {
+  max-width: 240px;
+}
+
 .order-detail__section {
   margin-bottom: 1.25rem;
   padding: clamp(1.2rem, 3vw, 1.75rem);

@@ -75,6 +75,10 @@ public class SagaReconciliationJob {
     private static final List<OrderStatus> STUCK_STATUSES =
             List.of(OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT);
 
+    // Extra time after a bank-transfer deadline: a transfer made in the last seconds still needs
+    // a moment to be reported by the bank.
+    private static final int TRANSFER_GRACE_MINUTES = 2;
+
     private final OrderRepository orderRepository;
     private final OrderSagaEventPublisher orderSagaEventPublisher;
     private final OrderSagaLogService orderSagaLogService;
@@ -145,6 +149,12 @@ public class SagaReconciliationJob {
     }
 
     private void processStuckOrder(Order order, int stuckThresholdMinutes, int maxAttempts) {
+        if (order.getStatus() == OrderStatus.AWAITING_PAYMENT
+                && order.getPaymentDeadline() != null) {
+            processTransferOrder(order, stuckThresholdMinutes);
+            return;
+        }
+
         if (!isStuck(order, stuckThresholdMinutes)) {
             return;
         }
@@ -165,6 +175,62 @@ public class SagaReconciliationJob {
                 : SagaLogService.PAYMENT_SERVICE;
 
         bumpAttempt(order, resent, targetService);
+    }
+
+    // A bank-transfer order is not stuck: it waits for the customer. Until the deadline the payment
+    // request is only repeated, without using up attempts — payment-service ignores it while the
+    // money is missing, and answers again if its payment.completed was lost.
+    private void processTransferOrder(Order order, int stuckThresholdMinutes) {
+        if (hasPendingOutboxEvent(order)) {
+            return;
+        }
+
+        LocalDateTime cancelAfter =
+                order.getPaymentDeadline().plusMinutes(TRANSFER_GRACE_MINUTES);
+
+        if (LocalDateTime.now().isAfter(cancelAfter)) {
+            cancelUnpaidTransferOrder(order);
+            return;
+        }
+
+        if (isStuck(order, stuckThresholdMinutes) && resendStuckOrderEvent(order)) {
+            order.setLastReconciliationAttemptAt(LocalDateTime.now());
+            orderRepository.save(order);
+        }
+    }
+
+    // Money that still arrives after this is handled as a late payment (refund) by
+    // OrderSagaEventListener.
+    private void cancelUnpaidTransferOrder(Order order) {
+        String reason = "Quá thời hạn chuyển khoản, đơn hàng tự động hủy";
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order.addStatusHistory(
+                OrderStatusHistory.builder()
+                        .status(OrderStatus.CANCELLED)
+                        .note(reason)
+                        .changedAt(LocalDateTime.now())
+                        .build()
+        );
+
+        // Always true: the release is stored in the outbox within this transaction.
+        orderSagaEventPublisher.publishStockReleaseRequested(
+                order.getId(),
+                order.getItems()
+        );
+
+        orderRepository.save(order);
+
+        orderSagaLogService.log(
+                order,
+                SagaLogStage.STOCK_RELEASE_REQUESTED,
+                SagaLogLevel.WARN,
+                reason + ", đã gửi yêu cầu nhả hàng",
+                SagaLogService.ORDER_SERVICE,
+                SagaLogService.PRODUCT_SERVICE,
+                null,
+                null
+        );
     }
 
     private boolean resendStuckOrderEvent(Order order) {

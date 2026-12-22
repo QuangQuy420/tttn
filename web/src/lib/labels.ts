@@ -144,6 +144,16 @@ export function formatPaymentStatusVi(status: PaymentStatus): string {
   return PAYMENT_STATUS_LABELS_VI[status] ?? status;
 }
 
+// Payment methods payment-service supports, in the order the checkout page offers them.
+export const PAYMENT_METHOD_LABELS_VI = {
+  CARD: "Thanh toán qua thẻ",
+  SEPAY: "Chuyển khoản ngân hàng (quét mã QR)",
+} as const;
+
+export function formatPaymentMethodVi(method: string): string {
+  return (PAYMENT_METHOD_LABELS_VI as Record<string, string>)[method] ?? method;
+}
+
 // Fixed display order for the order-status filter select.
 export const ORDER_STATUSES: OrderStatus[] = [
   "PENDING",

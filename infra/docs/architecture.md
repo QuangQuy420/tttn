@@ -32,7 +32,7 @@ recommendation and virtual try-on. It runs **locally only** via Docker Compose.
 | user-service             | Spring Boot (Java) + Maven | Postgres `auth_db` |
 | product-service          | NestJS + TypeScript | Postgres `product_db` + S3/MinIO (product images) |
 | order-service            | Spring Boot (Java) + Maven | Postgres `order_db` + Redis (carts) |
-| payment-service          | NestJS + TypeScript | Postgres `payment_db` (internal-only, driven by RabbitMQ) |
+| payment-service          | NestJS + TypeScript | Postgres `payment_db` (driven by RabbitMQ and the SePay webhook) |
 | face-processing-service  | Python + FastAPI + MediaPipe | Postgres `face_processing_db` (photo processed in memory, never stored) |
 | recommendation-service   | Python + FastAPI + XGBoost | Postgres `recommendation_db` (behavior events, impressions) + Redis (catalog cache `rec:catalog:v1`, TTL 300 s) |
 | web                      | Next.js + TypeScript | — (MediaPipe + AR try-on run in the browser) |
@@ -53,7 +53,7 @@ correctness — ADR 0005).
   (`/api/admin/ai/*`, `/api/admin/analytics/*`, permission `order:manage`) →
   face-processing-service / recommendation-service `/admin/*` with `X-Internal-Key`.
   `POST /api/events` publishes behavior events to
-  RabbitMQ. `payment-service` is not routed (internal only).
+  RabbitMQ. SePay webhook, transfer info and refund confirmation → payment-service.
 - **Auth** — verifies the JWT at the edge (shared `JWT_SECRET`) and forwards the caller's id as
   `X-User-Id` to the internal services; admin routes also check the caller's current permissions
   (`PermissionsGuard`), read from the Redis cache or user-service on a miss. Every JWT route also

@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/common/ErrorState";
 import { LoadingState } from "@/components/common/LoadingState";
+import { TransferPanel } from "@/components/orders/TransferPanel";
 import { dispatchCartChange } from "@/hooks/useCart";
 import { ApiError, cancelOrder, getOrderById, getProductById } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth/session";
 import { getColorSwatch } from "@/lib/format/color";
 import { formatPriceVnd } from "@/lib/format/price";
-import { formatOrderStatusVi, formatPaymentStatusVi } from "@/lib/labels";
+import { formatOrderStatusVi, formatPaymentMethodVi, formatPaymentStatusVi } from "@/lib/labels";
 import type { Order } from "@/types/order";
 
 interface OrderDetailPageProps {
@@ -23,6 +24,8 @@ const CANCELLABLE_STATUSES = new Set(["PENDING", "AWAITING_PAYMENT", "CONFIRMED"
 const IN_PROGRESS_STATUSES = new Set(["PENDING", "AWAITING_PAYMENT"]);
 const POLL_INTERVAL_MS = 3000;
 const POLL_MAX_DURATION_MS = 2 * 60 * 1000;
+// A bank-transfer order is polled until its deadline plus the time order-service needs to cancel it.
+const TRANSFER_POLL_MARGIN_MS = 5 * 60 * 1000;
 
 // FR3/FR4/T18: full order detail (items + status history), plus a cancel action shown only
 // while the order is still PENDING/AWAITING_PAYMENT/CONFIRMED (matches order-service's
@@ -98,10 +101,14 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
   const isRefundPending =
     order !== null && order.status === "CANCELLED" && order.paymentStatus === "PAID";
   const shouldPoll = isInProgress || isRefundPending;
+  const isAwaitingTransfer =
+    order !== null && order.status === "AWAITING_PAYMENT" && order.paymentMethod === "SEPAY";
+  const transferDeadline = isAwaitingTransfer ? order.paymentDeadline : null;
 
   // Poll every 3 s (for at most 2 min) while the order is PENDING / AWAITING_PAYMENT, or
   // CANCELLED but still PAID (refund pending). Each poll starts only after the previous one
-  // finished, so slow responses never pile up.
+  // finished, so slow responses never pile up. A bank transfer waits for the customer, so it is
+  // polled until its deadline instead.
   useEffect(() => {
     if (!shouldPoll) return;
     const token = getAccessToken();
@@ -109,10 +116,12 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
 
     let cancelled = false;
     let timer: number | undefined;
-    const startedAt = Date.now();
+    const stopAt = transferDeadline
+      ? Date.parse(transferDeadline) + TRANSFER_POLL_MARGIN_MS
+      : Date.now() + POLL_MAX_DURATION_MS;
 
     function schedule() {
-      if (cancelled || Date.now() - startedAt >= POLL_MAX_DURATION_MS) return;
+      if (cancelled || Date.now() >= stopAt) return;
       timer = window.setTimeout(poll, POLL_INTERVAL_MS);
     }
 
@@ -132,7 +141,7 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [id, shouldPoll]);
+  }, [id, shouldPoll, transferDeadline]);
 
   // The checked-out items leave the cart only once the saga finishes: refresh the cart badge when
   // the order leaves PENDING / AWAITING_PAYMENT.
@@ -217,6 +226,14 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
         Thanh toán: {formatPaymentStatusVi(order.paymentStatus)}
       </p>
 
+      {isAwaitingTransfer && <TransferPanel orderId={order.id} deadline={order.paymentDeadline} />}
+
+      {isRefundPending && order.paymentMethod === "SEPAY" && (
+        <p className="order-detail__status" role="status">
+          Cửa hàng đã nhận tiền của đơn đã hủy này và sẽ chuyển khoản hoàn lại cho bạn.
+        </p>
+      )}
+
       {isPaymentFailed && (
         <div className="order-detail__payment-failed" role="alert">
           <p className="order-detail__payment-failed-title">Thanh toán không thành công</p>
@@ -250,7 +267,7 @@ export function OrderDetailPage({ id }: OrderDetailPageProps) {
         <p>Số điện thoại: {order.receiverPhone}</p>
         <p>Địa chỉ: {order.shippingAddress}</p>
         {order.note && <p>Ghi chú: {order.note}</p>}
-        <p>Phương thức thanh toán: {order.paymentMethod}</p>
+        <p>Phương thức thanh toán: {formatPaymentMethodVi(order.paymentMethod)}</p>
       </section>
 
       <section aria-label="Sản phẩm trong đơn hàng" className="order-detail__section">
