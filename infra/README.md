@@ -30,19 +30,29 @@ Then set two secrets by hand (see the warning in the root [`README.md`](../READM
 
 ```bash
 cd infra
-docker compose up -d --build --wait                      # builds 8 images, starts 13 containers
+docker compose up -d --build --wait                      # builds 9 images, starts 14 containers
 docker compose exec product-service node dist/seed.js   # once: 60 products, 8 brands, 5 categories
 ```
 
 `--wait` returns when every container is `healthy`. The first build takes several minutes (Maven
 and npm downloads, and the MediaPipe model for `face-processing-service`).
 
+# Test Sepay
+1. Lấy mã (xid) của tài khoản ngân hàng test:
+docker compose exec sepay-listener sepay bank-account list
+2. Bắn giao dịch tiền vào, với đúng số tiền và nội dung trên trang đơn hàng:
+docker compose exec sepay-listener sepay sandbox simulate payment_in \
+  --bank-account 3ea39b50-f324-11f1-8895-0afffe87053b --amount 990000 \
+  --override content=DH73967207
+3. Xem webhook có về không:
+docker compose logs -f sepay-listener
+
 ### Every other time
 
 ```bash
 cd infra
 docker compose up -d --wait     # no --build: reuses the images, much faster than the first run
-docker compose ps               # all 12 must show "healthy"
+docker compose ps               # all 12 must show "healthy" (`sepay-listener` has no healthcheck: "running")
 ```
 
 Add `--build` only after a code change or after exporting a new model (see [AI models](#ai-models)).

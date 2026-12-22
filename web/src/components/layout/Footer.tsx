@@ -18,7 +18,7 @@ const SUPPORT_LINKS = [
   { href: "/contact#faq", label: "Câu hỏi thường gặp" },
 ];
 
-// AC15: multi-column footer (brand, Mua sắm, Hỗ trợ, Liên hệ) + social links.
+// AC15: multi-column footer (brand, Mua sắm, Hỗ trợ, Liên hệ).
 // AC16 / FR12: the face-photo trust note and the copyright line are kept in the bottom bar.
 export function Footer() {
   return (
@@ -29,20 +29,6 @@ export function Footer() {
             <Logo variant="dark" />
           </Link>
           <p className="site-footer__intro">{siteInfo.intro}</p>
-          <ul className="site-footer__social" aria-label="Mạng xã hội">
-            {siteInfo.socialLinks.map((social) => (
-              <li key={social.label}>
-                <a
-                  href={social.href}
-                  className="site-footer__social-link"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {social.label}
-                </a>
-              </li>
-            ))}
-          </ul>
         </div>
 
         <nav className="site-footer__column" aria-label="Mua sắm">

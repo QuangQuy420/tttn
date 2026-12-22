@@ -52,7 +52,16 @@ node infra/scripts/start-sepay.mjs           # the whole shop + the webhook list
 node infra/scripts/start-sepay.mjs --check   # only report what is missing
 ```
 
-Plain `docker compose up -d --build` in `infra/` also works; the script only adds the listener.
+Or without the script and without the CLI on your machine: the `sepay-listener` container
+(`infra/sepay-listener/`) runs the same listener, so plain `docker compose up -d --build` in
+`infra/` is enough after one login (kept in the `sepay-config` volume, lost on `down -v`):
+
+```bash
+cd infra && docker compose exec sepay-listener sepay login --insecure-storage
+docker compose logs -f sepay-listener        # "Đang nghe SePay" = ready; else it says what is missing
+```
+
+Use one of the two, not both. The container does nothing until someone logs in inside it.
 With no `SEPAY_*` values the shop still runs: `CARD` works and a `SEPAY` order is cancelled with a
 clear reason.
 Without SePay: `node scripts/simulate-sepay.mjs <code> <amount>` sends a signed fake webhook.

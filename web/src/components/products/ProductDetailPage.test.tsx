@@ -19,15 +19,17 @@ const sampleProduct: Product = {
   name: "Aviator Classic",
   slug: "aviator-classic",
   description: "A timeless aviator frame.",
+  faceFitNote: null,
+  faceShapes: [],
   frameShape: "AVIATOR",
   genderTarget: "UNISEX",
   material: "Metal",
   basePrice: 129.5,
   status: "PUBLISHED",
   brand: { id: "b1", name: "RayShade", logoUrl: null },
-  category: { id: "c1", name: "Sunglasses", slug: "sunglasses", parentId: null },
+  category: { id: "c1", name: "Sunglasses", slug: "sunglasses" },
   variants: [
-    { id: "v1", color: "Gold", size: "M", extraPrice: 0, skuVariant: "SKU-1-GOLD-M" },
+    { id: "v1", color: "Gold", colorHex: null, size: "M", extraPrice: 0, skuVariant: "SKU-1-GOLD-M" },
   ],
   images: [{ id: "img1", imageUrl: "/img.jpg", isThumbnail: true, sortOrder: 0, variantId: null, kind: "GALLERY" }],
 };
@@ -90,7 +92,7 @@ describe("ProductDetailPage", () => {
       product: {
         ...sampleProduct,
         variants: [
-          { id: "v1", color: "Gold", size: "M", extraPrice: 0, skuVariant: "SKU-1-GOLD-M" },
+          { id: "v1", color: "Gold", colorHex: null, size: "M", extraPrice: 0, skuVariant: "SKU-1-GOLD-M" },
           { id: "v2", color: "Gold", size: "L", extraPrice: 0, skuVariant: "SKU-1-GOLD-L" },
           {
             id: "v3",

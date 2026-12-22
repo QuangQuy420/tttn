@@ -98,8 +98,10 @@ register / login
 | `.github/workflows/ci.yml` | GitHub Actions | CI: one job per service, run only when that service's folder changed |
 
 > ✅ **All eight services are real and build** (seven backend services + `web`). Compose runs
-> **13 containers**: those eight plus `postgres`, `pgbouncer`, `redis`, `minio`, `rabbitmq`.
-> Every container has a healthcheck, and the eight service containers restart by themselves when
+> **14 containers**: those eight plus `postgres`, `pgbouncer`, `redis`, `minio`, `rabbitmq`, and
+> `sepay-listener` (the SePay CLI forwarding Test mode webhooks to the gateway; idle until you log
+> in, see `payment-service/README.md`).
+> Every container but `sepay-listener` has a healthcheck, and the eight service containers restart by themselves when
 > their process exits (`restart: unless-stopped`).
 
 ---

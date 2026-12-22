@@ -288,6 +288,28 @@ services:
       retries: 5
       start_period: 30s
 
+  sepay-listener:
+    # SePay cannot reach localhost, so this container runs the SePay CLI and forwards Test mode
+    # webhooks to the gateway. It idles (never fails) when SePay is off or nobody has logged in,
+    # so the stack still starts without a SePay account. Log in once (kept in `sepay-config`):
+    #   docker compose exec sepay-listener sepay login --insecure-storage
+    # See payment-service/README.md.
+    build: ./sepay-listener
+    # Only SEPAY_WEBHOOK_SECRET (is SePay on?) and SEPAY_WEBHOOK_ID are read.
+    env_file: ../payment-service/.env
+    restart: unless-stopped
+    # node is not a signal-aware PID 1: without an init process `docker compose stop` waits 10s.
+    init: true
+    # Shares the gateway's network so the CLI forwards to localhost:8080 — it only re-sends a
+    # failed forward to a loopback handler.
+    network_mode: "service:api-gateway"
+    volumes:
+      - sepay-config:/sepay-config
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+
 volumes:
   pgdata:
   miniodata:
+  sepay-config:
