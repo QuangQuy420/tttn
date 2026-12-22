@@ -31,13 +31,15 @@ const sampleProduct: Product = {
   name: "Aviator Classic",
   slug: "aviator-classic",
   description: null,
+  faceFitNote: null,
+  faceShapes: [],
   frameShape: "AVIATOR",
   genderTarget: "UNISEX",
   material: "Metal",
   basePrice: 99.99,
   status: "PUBLISHED",
   brand: { id: "b1", name: "RayShade", logoUrl: null },
-  category: { id: "cat-1", name: "Sunglasses", slug: "sunglasses", parentId: null },
+  category: { id: "cat-1", name: "Sunglasses", slug: "sunglasses" },
   variants: [],
   images: [],
 };
@@ -53,7 +55,7 @@ describe("ProductListPage", () => {
   beforeEach(() => {
     mockedUseRouter.mockReturnValue({ push });
     mockedUseCategories.mockReturnValue({
-      categories: [{ id: "cat-1", name: "Sunglasses", slug: "sunglasses", parentId: null }],
+      categories: [{ id: "cat-1", name: "Sunglasses", slug: "sunglasses" }],
       isLoading: false,
       error: null,
     });

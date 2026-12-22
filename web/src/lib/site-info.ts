@@ -2,11 +2,6 @@
 // footer — declared once here so they are edited in one place (AC19). Placeholder values for the
 // demo shop (plan Q3); replace them with the real company details.
 
-export interface SocialLink {
-  label: string;
-  href: string;
-}
-
 export const siteInfo = {
   name: "Smart Eyewear",
   slogan: "Kính mắt hợp dáng mặt — thử trước, mua sau.",
@@ -19,12 +14,6 @@ export const siteInfo = {
   email: "hotro@smarteyewear.vn",
   supportEmail: "kythuat@smarteyewear.vn",
   workingHours: "8:00 – 21:00, Thứ 2 – Chủ nhật",
-  socialLinks: [
-    { label: "Facebook", href: "https://facebook.com" },
-    { label: "Instagram", href: "https://instagram.com" },
-    { label: "TikTok", href: "https://tiktok.com" },
-    { label: "YouTube", href: "https://youtube.com" },
-  ] satisfies SocialLink[],
   // Card brands only — checkout also offers bank transfer (PAYMENT_METHOD_LABELS_VI).
   paymentMethods: ["Visa", "Mastercard", "JCB"],
 } as const;
